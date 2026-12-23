@@ -1,0 +1,6 @@
+{"type": "BOARD_META", "id": "bm1", "ticket": 1}||{"pcbTitle": "ESP32_IoT_Mainboard", "boardLayers": 2, "boardWidthMm": 60.0, "boardHeightMm": 45.0, "minTrackWidthMil": 5.0, "minPowerTrackWidthMil": 12.0, "minViaDrillMil": 11.81, "minAnnularRingMil": 3.94, "silkscreenOnPadCount": 3, "unplacedComponents": ["LED1"]}|
+{"type": "TRACK", "id": "t_sig_thin", "ticket": 2}||{"netName": "GPIO4", "layer": 1, "widthMil": 3.5, "lengthMil": 240.0}|
+{"type": "TRACK", "id": "t_pwr_thin", "ticket": 3}||{"netName": "3V3", "layer": 1, "widthMil": 7.0, "lengthMil": 420.0, "isPower": true}|
+{"type": "TRACK", "id": "t_ok", "ticket": 4}||{"netName": "5V", "layer": 1, "widthMil": 20.0, "lengthMil": 180.0, "isPower": true}|
+{"type": "VIA", "id": "v_small", "ticket": 5}||{"netName": "3V3", "diameterMil": 16.0, "drillMil": 8.0, "x": 120.0, "y": 80.0}|
+{"type": "VIA", "id": "v_ring", "ticket": 6}||{"netName": "GND", "diameterMil": 18.0, "drillMil": 12.0, "x": 200.0, "y": 140.0}|

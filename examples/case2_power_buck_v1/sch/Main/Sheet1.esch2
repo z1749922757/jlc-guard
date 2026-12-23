@@ -1,0 +1,11 @@
+{"type": "COMPONENT", "id": "c1", "ticket": 1}||{"designator": "U1", "value": "TPS54331", "footprint": "SOP-8", "lcscPart": "C9865", "category": "regulator"}|
+{"type": "COMPONENT", "id": "c2", "ticket": 2}||{"designator": "L1", "value": "4.7uH", "footprint": "IND-SMD-7x7", "lcscPart": "C169395"}|
+{"type": "COMPONENT", "id": "c3", "ticket": 3}||{"designator": "C1", "value": "22uF", "footprint": "C1206", "lcscPart": "C12891", "category": "capacitor"}|
+{"type": "COMPONENT", "id": "c4", "ticket": 4}||{"designator": "R1", "value": "10k", "footprint": "R0603", "lcscPart": "C25804"}|
+{"type": "COMPONENT", "id": "c5", "ticket": 5}||{"designator": "D1", "value": "SS34", "footprint": "SMA", "lcscPart": "C8678"}|
+{"type": "NET_CONNECTION", "id": "n1", "ticket": 10}||{"netName": "VIN", "designator": "U1", "pin": "2"}|
+{"type": "NET_CONNECTION", "id": "n2", "ticket": 11}||{"netName": "VIN", "designator": "C1", "pin": "1"}|
+{"type": "NET_CONNECTION", "id": "n3", "ticket": 12}||{"netName": "5V", "designator": "L1", "pin": "2"}|
+{"type": "NET_CONNECTION", "id": "n4", "ticket": 13}||{"netName": "5V", "designator": "R1", "pin": "1"}|
+{"type": "NET_CONNECTION", "id": "n5", "ticket": 14}||{"netName": "GND", "designator": "U1", "pin": "7"}|
+{"type": "NET_CONNECTION", "id": "n6", "ticket": 15}||{"netName": "GND", "designator": "C1", "pin": "2"}|

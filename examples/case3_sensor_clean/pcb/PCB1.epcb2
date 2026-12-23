@@ -1,0 +1,5 @@
+{"type": "BOARD_META", "id": "bm1", "ticket": 1}||{"pcbTitle": "SHT40_Sensor_Module", "boardLayers": 2, "boardWidthMm": 18.0, "boardHeightMm": 12.0, "silkscreenOnPadCount": 0}|
+{"type": "TRACK", "id": "t1", "ticket": 2}||{"netName": "3V3", "layer": 1, "widthMil": 16.0, "lengthMil": 150.0, "isPower": true}|
+{"type": "TRACK", "id": "t2", "ticket": 3}||{"netName": "SDA", "layer": 1, "widthMil": 8.0, "lengthMil": 120.0}|
+{"type": "TRACK", "id": "t3", "ticket": 4}||{"netName": "SCL", "layer": 1, "widthMil": 8.0, "lengthMil": 120.0}|
+{"type": "VIA", "id": "v1", "ticket": 5}||{"netName": "GND", "diameterMil": 24.0, "drillMil": 12.0}|

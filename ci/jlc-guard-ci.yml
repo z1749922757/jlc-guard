@@ -1,0 +1,40 @@
+name: jlc-guard Hardware CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  hardware-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run unit & integration tests
+        env:
+          PYTHONPATH: src
+        run: python -m unittest discover -s tests -v
+
+      - name: Run offline audit on sample clean project
+        env:
+          PYTHONPATH: src
+        run: python -m jlc_guard audit examples/case3_sensor_clean --strict --format html --output artifacts/case3_report.html
+
+      - name: Run semantic diff between V1 and V2
+        env:
+          PYTHONPATH: src
+        run: python -m jlc_guard diff examples/case2_power_buck_v1 examples/case2_power_buck_v2 --format md --output artifacts/diff_v1_v2.md
+
+      - name: Upload audit artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: jlc-guard-reports
+          path: artifacts/

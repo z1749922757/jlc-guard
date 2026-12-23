@@ -1,0 +1,4 @@
+{"type": "BOARD_META", "id": "bm1", "ticket": 1}||{"pcbTitle": "Buck_5V_V1", "boardLayers": 2, "silkscreenOnPadCount": 2}|
+{"type": "TRACK", "id": "t1", "ticket": 2}||{"netName": "VIN", "layer": 1, "widthMil": 8.0, "lengthMil": 300.0, "isPower": true}|
+{"type": "TRACK", "id": "t2", "ticket": 3}||{"netName": "5V", "layer": 1, "widthMil": 10.0, "lengthMil": 350.0, "isPower": true}|
+{"type": "VIA", "id": "v1", "ticket": 4}||{"netName": "GND", "diameterMil": 20.0, "drillMil": 10.0}|
