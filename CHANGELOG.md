@@ -4,7 +4,17 @@
 
 ## [Unreleased]
 
-- 准备进入 v0.3 多家大模型统一任务实测
+- 准备进入 v0.3 多家大模型统一任务实测（`scripts/eval_models.py` 与 `docs/model-compat.md`）
+
+## [0.4.0] - 2026-12-24
+
+> 注：因本机已就绪嘉立创EDA专业版 V4.1.140，本版本提前落地路线图 `v0.4` 里程碑（对应 Issues `#8`、`#9`、`#10`）；`v0.3` 多家大模型实测将于下一迭代补齐。
+
+- 新增 `src/jlc_guard/snapshots.py` 与 `jlc-guard rollback` 命令：修复前自动在 `.jlc-guard-snapshots/<timestamp>/` 创建全量备份与 SHA-256 哈希清单，支持列出快照、手动快照及一键校验回滚（解析器自动排除快照目录避免重复统计）
+- 升级 `eda_bridge.py` 对齐 JLCEDA Pro 4.1.140 真实 CLI 协议：`invoke --code-file -` 标准输入执行、`open --mode half_offline --headless`、`session close --destroy`、`doc api --class-name --method-name`、`format validate` 官方格式校验，并新增 `jlc-guard eda verify-apis` 与 `jlc-guard eda validate` 子命令（7/7 补丁 API 实测核验通过）
+- 升级 `fix_planner.py` 实现 `fix-plan --apply` 完整闭环：支持 `--engine auto | cli | source` 双引擎（优先实时 CLI 会话 + `PCB_Document.save()` 落盘轮询，客户端未登录时自动销毁临时会话并安全回退至官方 V3 `ticket + 1` 追加补丁 + `lceda-pro format validate` 硬门控，校验失败自动回滚快照），输出修复前后（Before → After）健康分与消除项对比报告
+- 扩展 MCP Server 至 11 个工具：新增 `jlc_eda_verify_apis`、`jlc_eda_validate_format`、`jlc_apply_fix_plan`（默认 `dry_run=true`）与 `jlc_rollback`
+- 新增 5 项 v0.4 自动化单测与集成测试（总计 22 项测试全过）及真实 `LED-Board` 端到端闭环实测报告 [docs/cli-apply-verification.md](docs/cli-apply-verification.md)（55 → 100 分，官方校验 0 error / 0 warning）
 
 ## [0.2.0] - 2026-12-24
 

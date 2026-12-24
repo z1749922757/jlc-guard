@@ -55,21 +55,21 @@
 
 ---
 
-## v0.4 · 嘉立创EDA CLI 在线修复闭环（1/07 – 1/13）
+## v0.4 · 嘉立创EDA CLI 在线修复闭环（1/07 – 1/13，已提前完成代码与实测）
 
 ### 目标
 真正完成一次“审查 → 生成补丁 → 在嘉立创EDA里执行 → 回读确认 → 再次审查”的完整闭环。
 
 ### 任务
-- [ ] 使用 `easyeda-pro doc api --search` 核对补丁中每个扩展 API 的真实签名、属性名与单位
-- [ ] 增强 `fix-plan --apply`：执行后自动重新导出工程、重跑审查并输出修复前后对比
-- [ ] 增加执行前工程快照与一键回滚能力
+- [x] 使用 `lceda-pro doc api` 核对补丁中每个扩展 API 的真实签名、属性名与单位（7/7 实测通过，详见 [docs/cli-apply-verification.md](docs/cli-apply-verification.md)）
+- [x] 增强 `fix-plan --apply`：支持 `auto` / `cli` / `source` 双引擎、官方 `format validate` 校验门控、自动落盘校验与修复前后对比（Before → After）
+- [x] 增加执行前工程快照（`.jlc-guard-snapshots/` + SHA-256 校验）与 `jlc-guard rollback` 一键回滚能力
 
 ### 验收标准
-在一个真实工程上自动修好线宽、过孔、焊环三类问题，并完成全程录屏验证。
+在真实开源工程 `LED-Board` 上自动修好线宽（`JLC-DFM-001`）、过孔钻孔（`JLC-DFM-003`）、过孔焊环（`JLC-DFM-004`）三类问题（健康分 55 → 100，官方 `format validate` 0 error / 0 warning，回滚 SHA-256 一致）；登录客户端后的可见画布录屏留待 v0.8 统一录制。
 
 ### 需要作者配合
-在本机打开嘉立创EDA专业版客户端配合 CLI 联调。
+后续录制演示视频时在嘉立创EDA专业版客户端登录账号，即可直接用 `--engine cli --auto-open --no-headless` 录屏展示画布实时修改。
 
 ---
 

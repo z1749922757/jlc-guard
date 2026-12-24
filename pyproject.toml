@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "jlc-guard"
-version = "0.2.0"
+version = "0.4.0"
 description = "面向嘉立创EDA专业版的 AI 硬件质检、语义 Diff、安全修复与 MCP 闭环 Agent"
 readme = "README.md"
 requires-python = ">=3.10"

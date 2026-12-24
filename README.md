@@ -30,8 +30,10 @@
    - 内置工具：`audit_project`、`inspect_component`、`inspect_net`、`lookup_eda_api`、`diff_with_baseline`、`build_fix_plan`。
    - 完整记录 `agent_trace`（步骤、思考、工具、观察摘要），并在 HTML/Markdown 报告中展示。
    - 统一适配 **DeepSeek、通义千问 Qwen、OpenAI、Anthropic Claude、Google Gemini、Ollama 本地模型** 与 **`mock` 离线确定性引擎**；缺少 Key 或接口返回异常时自动安全降级。
-6. **安全修复计划（默认 Dry-Run）**：使用 `json.dumps` 安全转义 JS 字面量，生成带回读校验的 `eda.pcb_PrimitiveLine.modify` / `eda.pcb_PrimitiveVia.modify` 补丁脚本；仅在显式传入 `--apply --session <id>` 时才调用 `easyeda-pro invoke`。
-7. **原生 MCP Server (`stdio`) & `eda` CLI 桥接**：暴露 7 个 MCP 工具，并支持 `jlc-guard eda sessions` / `api-search`。
+6. **安全修复计划与在线闭环（默认 Dry-Run + 自动快照回滚）**：
+   - 使用 `json.dumps` 安全转义 JS 字面量，全部 7 个扩展 API 均经 JLCEDA Pro 4.1.140 `doc api` 实测核验（`jlc-guard eda verify-apis`）。
+   - 支持 `fix-plan --apply --engine auto|cli|source`：执行前自动创建 SHA-256 快照（`.jlc-guard-snapshots/`），支持实时 CLI 会话修改落盘或 V3 协议追加补丁 + 官方 `lceda-pro format validate` 硬门控（校验失败自动回滚），自动重审输出 Before → After 对比，并支持 `jlc-guard rollback` 一键恢复。详见 [docs/cli-apply-verification.md](docs/cli-apply-verification.md)。
+7. **原生 MCP Server (`stdio`) & `eda` CLI 桥接**：暴露 **11 个 MCP 工具**（含 `jlc_eda_verify_apis`、`jlc_eda_validate_format`、`jlc_apply_fix_plan`、`jlc_rollback`），并支持 `jlc-guard eda sessions` / `api-search` / `verify-apis` / `validate`。
 8. **交互式中文 HTML 报告**：包含健康分、KPI 卡片、Agent 推理轨迹、关键字搜索 + 严重度筛选、目标验收表与可折叠 JS 补丁预览。
 
 ---
@@ -74,11 +76,22 @@ jlc-guard doctor
 powershell -ExecutionPolicy Bypass -File scripts/run_all_cases.ps1
 ```
 
-运行完整单元测试（含本地 Mock HTTP 协议测试与 MCP `stdio` 端到端管道测试）：
+运行完整单元测试（含本地 Mock HTTP 协议测试、v0.4 快照/修复/官方校验/回滚闭环测试与 MCP `stdio` 端到端管道测试）：
 
 ```powershell
 $env:PYTHONPATH = "src"
 python -m unittest discover -s tests -v
+```
+
+体验 v0.4 在线修复闭环（建议在工程副本上运行）：
+
+```powershell
+# 1. 核验本机嘉立创EDA专业版补丁 API 签名
+python -m jlc_guard eda verify-apis
+# 2. 执行修复闭环（自动创建快照 -> 执行补丁 -> 官方 format validate 门控 -> 重审前后对比）
+python -m jlc_guard fix-plan <你的.eprj3工程目录> --apply --auto-open --format md
+# 3. 如有需要，一键 SHA-256 校验回滚至修复前状态
+python -m jlc_guard rollback <你的.eprj3工程目录>
 ```
 
 ---
