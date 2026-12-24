@@ -11,24 +11,26 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
 
-      - name: Run unit & integration tests
+      - name: Run unit & real-project regression tests
         env:
           PYTHONPATH: src
         run: python -m unittest discover -s tests -v
 
-      - name: Run offline audit on sample clean V3 & V2 projects
+      - name: Run offline audit on sample & real EasyEDA Pro projects
         env:
           PYTHONPATH: src
         run: |
           python -m jlc_guard audit examples/case3_sensor_clean --strict --format html --output artifacts/case3_report.html
           python -m jlc_guard audit examples/case5_v2_legacy.epro --strict --format md --output artifacts/case5_v2_report.md
+          python -m jlc_guard audit tests/fixtures/real/LED-Board --strict --format html --output artifacts/real_led_board.html
+          python -m jlc_guard audit tests/fixtures/real/esphome_weather.epro2 --format html --output artifacts/real_esphome_weather.html
 
       - name: Run semantic diff between V1 and V2
         env:
@@ -36,7 +38,7 @@ jobs:
         run: python -m jlc_guard diff examples/case2_power_buck_v1 examples/case2_power_buck_v2 --format md --output artifacts/diff_v1_v2.md
 
       - name: Upload audit artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: jlc-guard-reports
           path: artifacts/
