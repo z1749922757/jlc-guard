@@ -9,11 +9,12 @@ from typing import Any
 from . import __version__
 from .agent import run_agent_review
 from .diff_engine import diff_projects, render_diff_markdown
-from .eda_bridge import doctor, list_sessions, search_api_docs
-from .fix_planner import generate_fix_plan, render_fix_plan_markdown
+from .eda_bridge import doctor, list_sessions, search_api_docs, validate_format, verify_patch_apis
+from .fix_planner import apply_fix_plan, generate_fix_plan, render_fix_plan_markdown
 from .llm_providers import list_providers
 from .parser import ProjectParseError, load_project
 from .rules import run_audit
+from .snapshots import SnapshotError, list_snapshots, rollback_snapshot
 
 TOOLS: list[dict[str, Any]] = [
     {
@@ -23,12 +24,12 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "jlc_eda_sessions",
-        "description": "通过 easyeda-pro CLI 列出当前打开的嘉立创EDA专业版编辑器窗口会话。",
+        "description": "通过 lceda-pro / easyeda-pro CLI 列出当前打开的嘉立创EDA专业版编辑器窗口会话。",
         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
     },
     {
         "name": "jlc_eda_api_search",
-        "description": "通过 easyeda-pro doc api --search 查询嘉立创EDA专业版真实扩展 API 签名。",
+        "description": "通过 doc api --search 查询嘉立创EDA专业版真实扩展 API 签名。",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -38,12 +39,29 @@ TOOLS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "jlc_eda_verify_apis",
+        "description": "通过本机嘉立创EDA CLI 核验全部补丁使用的扩展 API 签名是否有效。",
+        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+    },
+    {
+        "name": "jlc_eda_validate_format",
+        "description": "调用官方 lceda-pro format validate 校验 .esch2/.epcb2 V3 源文件结构与 Schema。",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "file_path": {"type": "string", "description": "V3 源文件路径"},
+                "lenient": {"type": "boolean", "default": False},
+            },
+            "required": ["file_path"],
+        },
+    },
+    {
         "name": "jlc_audit",
         "description": "离线审查嘉立创EDA专业版 .eprj3 目录或 .epro/.epro2 工程包，输出 ERC/DFM/BOM/SI-PI 问题与健康分。",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "project_path": {"type": "string", "description": "工程目录 (.eprj3) 或归档包 (.epro) 路径"},
+                "project_path": {"type": "string", "description": "工程目录 (.eprj3) 或归档包 (.epro/.epro2) 路径"},
                 "strict": {"type": "boolean", "description": "严格模式：警告也视为不通过", "default": False},
             },
             "required": ["project_path"],
@@ -63,11 +81,39 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "jlc_fix_plan",
-        "description": "为审查结果生成包含目标验收表、影响范围、回滚说明与 easyeda-pro invoke JS 补丁的安全修复计划。",
+        "description": "为审查结果生成包含目标验收表、影响范围、回滚说明与 lceda-pro invoke JS 补丁的安全修复计划。",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "project_path": {"type": "string", "description": "工程路径"},
+            },
+            "required": ["project_path"],
+        },
+    },
+    {
+        "name": "jlc_apply_fix_plan",
+        "description": "执行在线修复闭环（默认 dry_run=true 安全预览；设 dry_run=false 时自动快照、执行补丁、保存落盘并重审对比）。",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_path": {"type": "string", "description": ".eprj3 工程目录路径"},
+                "dry_run": {"type": "boolean", "description": "默认 true（安全预览）", "default": True},
+                "session_id": {"type": "string", "description": "可选：已有会话 ID", "default": ""},
+                "auto_open": {"type": "boolean", "description": "无 session_id 时自动无头打开会话", "default": True},
+                "engine": {"type": "string", "description": "执行引擎：auto | cli | source", "default": "auto"},
+            },
+            "required": ["project_path"],
+        },
+    },
+    {
+        "name": "jlc_rollback",
+        "description": "列出或一键回滚 `.eprj3` 工程执行前快照。",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_path": {"type": "string", "description": ".eprj3 工程目录路径"},
+                "snapshot_id": {"type": "string", "description": "可选：指定快照 ID（留空恢复最新快照）"},
+                "list_only": {"type": "boolean", "description": "仅列出快照不回滚", "default": False},
             },
             "required": ["project_path"],
         },
@@ -102,6 +148,13 @@ def _handle_tool_call(name: str, args: dict[str, Any]) -> dict[str, Any]:
             res = search_api_docs(str(args["keyword"]))
             return {"content": [{"type": "text", "text": json.dumps(res, ensure_ascii=False, indent=2)}]}
 
+        if name == "jlc_eda_verify_apis":
+            return {"content": [{"type": "text", "text": json.dumps(verify_patch_apis(), ensure_ascii=False, indent=2)}]}
+
+        if name == "jlc_eda_validate_format":
+            res = validate_format(args["file_path"], lenient=bool(args.get("lenient", False)))
+            return {"content": [{"type": "text", "text": json.dumps(res, ensure_ascii=False, indent=2)}]}
+
         if name == "jlc_audit":
             project = load_project(args["project_path"])
             result = run_audit(project, strict=bool(args.get("strict", False)))
@@ -119,6 +172,27 @@ def _handle_tool_call(name: str, args: dict[str, Any]) -> dict[str, Any]:
             plan = generate_fix_plan(audit)
             return {"content": [{"type": "text", "text": render_fix_plan_markdown(plan)}]}
 
+        if name == "jlc_apply_fix_plan":
+            project = load_project(args["project_path"])
+            audit = run_audit(project)
+            plan = generate_fix_plan(audit)
+            res = apply_fix_plan(
+                plan,
+                session_id=str(args.get("session_id", "")),
+                dry_run=bool(args.get("dry_run", True)),
+                project_path=args["project_path"],
+                auto_open=bool(args.get("auto_open", True)),
+                engine=str(args.get("engine", "auto")),
+            )
+            return {"content": [{"type": "text", "text": json.dumps(res, ensure_ascii=False, indent=2)}]}
+
+        if name == "jlc_rollback":
+            if bool(args.get("list_only", False)):
+                payload = list_snapshots(args["project_path"])
+            else:
+                payload = rollback_snapshot(args["project_path"], snapshot_id=args.get("snapshot_id") or None)
+            return {"content": [{"type": "text", "text": json.dumps(payload, ensure_ascii=False, indent=2)}]}
+
         if name == "jlc_agent_review":
             review = run_agent_review(
                 project_path=args["project_path"],
@@ -130,7 +204,7 @@ def _handle_tool_call(name: str, args: dict[str, Any]) -> dict[str, Any]:
             return {"content": [{"type": "text", "text": json.dumps(review, ensure_ascii=False, indent=2)}]}
 
         return {"isError": True, "content": [{"type": "text", "text": f"未知工具: {name}"}]}
-    except (ProjectParseError, KeyError, ValueError) as exc:
+    except (ProjectParseError, SnapshotError, KeyError, ValueError) as exc:
         return {"isError": True, "content": [{"type": "text", "text": f"执行失败: {exc}"}]}
 
 

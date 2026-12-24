@@ -4,13 +4,16 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
@@ -19,13 +22,14 @@ if str(SRC) not in sys.path:
 
 from jlc_guard.agent import run_agent_review
 from jlc_guard.diff_engine import diff_projects, render_diff_markdown
-from jlc_guard.fix_planner import generate_fix_plan
+from jlc_guard.fix_planner import apply_fix_plan, generate_fix_plan, render_apply_report_markdown
 from jlc_guard.llm_providers import LLMProviderError, complete_chat
 from jlc_guard.mcp_server import handle_request
 from jlc_guard.models import AuditResult, Finding
 from jlc_guard.parser import ProjectParseError, load_project, parse_log_lines, parse_log_records
 from jlc_guard.report_html import render_audit_html
 from jlc_guard.rules import run_audit
+from jlc_guard.snapshots import create_snapshot, list_snapshots, rollback_snapshot
 
 
 class _MockLLMHandler(BaseHTTPRequestHandler):
@@ -396,6 +400,254 @@ class TestJlcGuard(unittest.TestCase):
         dfm_rules = {f.rule_id for f in audit.findings if f.category == "DFM"}
         self.assertEqual(dfm_rules, set())
         self.assertGreaterEqual(audit.metrics["lcsc_coverage_pct"], 80.0)
+
+    def _make_mutated_led_board(self, dest: Path, include_vias: bool = True) -> Path:
+        shutil.copytree(ROOT / "tests" / "fixtures" / "real" / "LED-Board", dest)
+        pcb = dest / "pcb" / "PCB1.epcb2"
+        records = [r[:-1] if r.endswith("|") else r for r in pcb.read_text(encoding="utf-8").splitlines() if r.strip()]
+        mutated: list[str] = []
+        for rec in records:
+            if "||" not in rec:
+                mutated.append(rec)
+                continue
+            o_str, i_str = rec.split("||", 1)
+            oj = json.loads(o_str)
+            rid = oj.get("id")
+            rtype = oj.get("type")
+            if rtype == "LINE" and rid == "2d9d228e25ce3ff3":
+                ij = json.loads(i_str)
+                ij["width"] = 3.5
+                rec = f"{o_str}||{json.dumps(ij, ensure_ascii=False, separators=(',', ':'))}"
+            elif include_vias and rtype == "VIA" and rid == "0aecff5bfa2a4c56":
+                ij = json.loads(i_str)
+                ij["holeDiameter"] = 8.0
+                ij["viaDiameter"] = 16.0
+                rec = f"{o_str}||{json.dumps(ij, ensure_ascii=False, separators=(',', ':'))}"
+            elif include_vias and rtype == "VIA" and rid == "6681f34341eebfc0":
+                ij = json.loads(i_str)
+                ij["holeDiameter"] = 12.0
+                ij["viaDiameter"] = 16.0
+                rec = f"{o_str}||{json.dumps(ij, ensure_ascii=False, separators=(',', ':'))}"
+            mutated.append(rec)
+        pcb.write_text("|\n".join(mutated), encoding="utf-8", newline="\n")
+        return pcb
+
+    def test_snapshot_create_list_rollback_and_parser_ignores_snapshots(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            proj_dir = Path(td) / "LED-Board"
+            shutil.copytree(ROOT / "tests" / "fixtures" / "real" / "LED-Board", proj_dir)
+            pcb = proj_dir / "pcb" / "PCB1.epcb2"
+            orig_bytes = pcb.read_bytes()
+
+            meta = create_snapshot(proj_dir, note="unit-test", score_before=100)
+            self.assertEqual(meta["file_count"], 4)
+            snaps = list_snapshots(proj_dir)
+            self.assertEqual(len(snaps), 1)
+            self.assertEqual(snaps[0]["snapshot_id"], meta["snapshot_id"])
+
+            # Parser must ignore `.jlc-guard-snapshots` and never duplicate components/tracks
+            project = load_project(proj_dir)
+            self.assertEqual(len(project.components), 15)
+            self.assertEqual(len(project.tracks), 41)
+            self.assertEqual(len(project.vias), 4)
+
+            # Mutate file + create extra stray file, then verify rollback restores byte-exact state
+            pcb.write_text("corrupted", encoding="utf-8")
+            stray = proj_dir / "stray_file.tmp"
+            stray.write_text("temp", encoding="utf-8")
+
+            rb = rollback_snapshot(proj_dir, snapshot_id=meta["snapshot_id"])
+            self.assertTrue(rb["ok"])
+            self.assertTrue(rb["verified_sha256"])
+            self.assertEqual(rb["restored_files"], 4)
+            self.assertEqual(rb["removed_extra_files"], 1)
+            self.assertFalse(stray.exists())
+            self.assertEqual(pcb.read_bytes(), orig_bytes)
+
+    def test_apply_fix_plan_source_engine_before_after_and_rollback(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            proj_dir = Path(td) / "LED-Board"
+            pcb = self._make_mutated_led_board(proj_dir, include_vias=True)
+            before_bytes = pcb.read_bytes()
+
+            before_audit = run_audit(load_project(proj_dir))
+            self.assertEqual(before_audit.score, 55)
+            self.assertFalse(before_audit.passed)
+            self.assertEqual({f.rule_id for f in before_audit.findings}, {"JLC-DFM-001", "JLC-DFM-003", "JLC-DFM-004"})
+
+            plan = generate_fix_plan(before_audit)
+            self.assertEqual(plan["automatable_actions"], 3)
+
+            # Dry-run must leave project untouched
+            dry_res = apply_fix_plan(plan, dry_run=True, project_path=proj_dir, engine="source")
+            self.assertTrue(dry_res["dry_run"])
+            self.assertEqual(dry_res["applied"], 0)
+            self.assertEqual(pcb.read_bytes(), before_bytes)
+
+            # Real source apply with automatic snapshot, optional official format validate, and re-audit
+            exec_res = apply_fix_plan(plan, dry_run=False, project_path=proj_dir, engine="source")
+            self.assertTrue(exec_res["ok"], exec_res)
+            self.assertEqual(exec_res["engine"], "source")
+            self.assertEqual(exec_res["applied"], 3)
+            self.assertEqual(exec_res["failed"], 0)
+            self.assertIsNotNone(exec_res["snapshot"])
+            comp = exec_res["comparison"]
+            self.assertIsNotNone(comp)
+            self.assertEqual(comp["score_before"], 55)
+            self.assertEqual(comp["score_after"], 100)
+            self.assertEqual(comp["score_delta"], 45)
+            self.assertEqual(comp["resolved_count"], 3)
+            self.assertEqual(comp["introduced_count"], 0)
+            self.assertTrue(comp["passed_after"])
+
+            # If official lceda-pro CLI is installed on host, format validate gate must pass with 0 error & 0 warning
+            if exec_res["format_validations"]:
+                for item in exec_res["format_validations"]:
+                    self.assertTrue(item["ok"], item)
+                    if isinstance(item.get("summary"), dict):
+                        self.assertEqual(item["summary"].get("error"), 0, item)
+                        self.assertEqual(item["summary"].get("warning"), 0, item)
+
+            md = render_apply_report_markdown(plan, exec_res)
+            self.assertIn("+45", md)
+            self.assertIn("v3_source_append", md)
+
+            # One-click rollback must restore exact pre-apply state
+            rb = rollback_snapshot(proj_dir)
+            self.assertTrue(rb["verified_sha256"])
+            self.assertEqual(pcb.read_bytes(), before_bytes)
+            reverted_audit = run_audit(load_project(proj_dir))
+            self.assertEqual(reverted_audit.score, 55)
+
+    def test_apply_fix_plan_auto_rollback_on_validator_failure(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            proj_dir = Path(td) / "LED-Board"
+            pcb = self._make_mutated_led_board(proj_dir, include_vias=False)
+            before_bytes = pcb.read_bytes()
+
+            audit = run_audit(load_project(proj_dir))
+            plan = generate_fix_plan(audit)
+
+            with (
+                mock.patch("jlc_guard.fix_planner.find_easyeda_cli", return_value="mock-lceda-pro"),
+                mock.patch(
+                    "jlc_guard.fix_planner.validate_format",
+                    return_value={"ok": False, "data": {"value": {"summary": {"error": 1}}}},
+                ),
+            ):
+                exec_res = apply_fix_plan(plan, dry_run=False, project_path=proj_dir, engine="source")
+
+            self.assertFalse(exec_res["ok"])
+            self.assertTrue(exec_res["auto_rolled_back"])
+            self.assertIn("format validate", exec_res["error"])
+            self.assertEqual(pcb.read_bytes(), before_bytes)
+
+    def test_apply_fix_plan_cli_engine_mocked_closed_loop(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            proj_dir = Path(td) / "LED-Board"
+            pcb = self._make_mutated_led_board(proj_dir, include_vias=False)
+            audit = run_audit(load_project(proj_dir))
+            self.assertEqual(audit.score, 85)
+            plan = generate_fix_plan(audit)
+
+            def _fake_save(_sid: str) -> dict[str, Any]:
+                # Simulate JLCEDA Pro flushing updated line width record to `.epcb2` on disk
+                raw = pcb.read_text(encoding="utf-8")
+                records = [r[:-1] if r.endswith("|") else r for r in raw.splitlines() if r.strip()]
+                orig_line = next(r for r in records if '"2d9d228e25ce3ff3"' in r and '"LINE"' in r)
+                _, i_str = orig_line.split("||", 1)
+                ij = json.loads(i_str)
+                ij["width"] = 5.0
+                appended = f'{{"type":"LINE","ticket":9999,"id":"2d9d228e25ce3ff3"}}||{json.dumps(ij, separators=(",", ":"))}'
+                records.append(appended)
+                pcb.write_text("|\n".join(records), encoding="utf-8", newline="\n")
+                return {"ok": True, "data": {"ok": True, "value": {"ok": True, "saved": True}}}
+
+            with (
+                mock.patch(
+                    "jlc_guard.fix_planner.open_project",
+                    return_value={"ok": True, "data": {"ok": True, "value": {"sessionId": "mock-sess-1"}}},
+                ),
+                mock.patch(
+                    "jlc_guard.fix_planner.ensure_pcb_ready",
+                    return_value={"ok": True, "data": {"ok": True, "value": {"ok": True, "tabId": "tab-1"}}},
+                ),
+                mock.patch(
+                    "jlc_guard.fix_planner.invoke_js",
+                    return_value={
+                        "ok": True,
+                        "data": {"ok": True, "value": {"ok": True, "beforeWidthMil": 3.5, "afterWidthMil": 5.0}},
+                    },
+                ),
+                mock.patch("jlc_guard.fix_planner.save_pcb", side_effect=_fake_save),
+                mock.patch(
+                    "jlc_guard.fix_planner.close_session",
+                    return_value={"ok": True},
+                ) as mock_close,
+            ):
+                exec_res = apply_fix_plan(
+                    plan,
+                    dry_run=False,
+                    project_path=proj_dir,
+                    auto_open=True,
+                    engine="cli",
+                )
+
+            self.assertTrue(exec_res["ok"], exec_res)
+            self.assertEqual(exec_res["engine"], "cli")
+            self.assertTrue(exec_res["opened_session"])
+            self.assertTrue(exec_res["disk_flushed"])
+            self.assertEqual(exec_res["applied"], 1)
+            self.assertEqual(exec_res["comparison"]["score_before"], 85)
+            self.assertEqual(exec_res["comparison"]["score_after"], 100)
+            mock_close.assert_called_once_with("mock-sess-1", destroy=True)
+
+    def test_mcp_v04_tools_exposed_and_callable(self) -> None:
+        list_resp = handle_request({"jsonrpc": "2.0", "id": 10, "method": "tools/list"})
+        tool_names = [t["name"] for t in list_resp["result"]["tools"]]
+        for expected in (
+            "jlc_eda_verify_apis",
+            "jlc_eda_validate_format",
+            "jlc_apply_fix_plan",
+            "jlc_rollback",
+        ):
+            self.assertIn(expected, tool_names)
+
+        # Default dry-run apply via MCP must never mutate project files
+        dry_call = handle_request(
+            {
+                "jsonrpc": "2.0",
+                "id": 11,
+                "method": "tools/call",
+                "params": {
+                    "name": "jlc_apply_fix_plan",
+                    "arguments": {"project_path": str(ROOT / "examples" / "case1_esp32_iot_defects")},
+                },
+            }
+        )
+        payload = json.loads(dry_call["result"]["content"][0]["text"])
+        self.assertTrue(payload["dry_run"])
+        self.assertEqual(payload["applied"], 0)
+
+        # Rollback list_only via MCP on a temp snapshot
+        with tempfile.TemporaryDirectory() as td:
+            proj_dir = Path(td) / "LED-Board"
+            shutil.copytree(ROOT / "tests" / "fixtures" / "real" / "LED-Board", proj_dir)
+            meta = create_snapshot(proj_dir, note="mcp-test")
+            rb_list = handle_request(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 12,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "jlc_rollback",
+                        "arguments": {"project_path": str(proj_dir), "list_only": True},
+                    },
+                }
+            )
+            snaps = json.loads(rb_list["result"]["content"][0]["text"])
+            self.assertEqual(len(snaps), 1)
+            self.assertEqual(snaps[0]["snapshot_id"], meta["snapshot_id"])
 
 
 if __name__ == "__main__":

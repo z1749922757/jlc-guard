@@ -10,13 +10,19 @@ from pathlib import Path
 from . import __version__
 from .agent import run_agent_review
 from .diff_engine import diff_projects, render_diff_markdown
-from .eda_bridge import doctor, list_sessions, search_api_docs
-from .fix_planner import apply_fix_plan, generate_fix_plan, render_fix_plan_markdown
+from .eda_bridge import doctor, list_sessions, search_api_docs, validate_format, verify_patch_apis
+from .fix_planner import (
+    apply_fix_plan,
+    generate_fix_plan,
+    render_apply_report_markdown,
+    render_fix_plan_markdown,
+)
 from .llm_providers import list_providers
 from .mcp_server import serve_stdio
 from .parser import ProjectParseError, load_project
 from .report_html import render_audit_html
 from .rules import run_audit
+from .snapshots import SnapshotError, create_snapshot, list_snapshots, rollback_snapshot
 
 
 def _write_output(text: str, output: str | None) -> None:
@@ -80,15 +86,19 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("doctor", help="检测嘉立创EDA CLI 环境与大模型配置状态")
 
     # eda bridge helpers
-    p_eda = sub.add_parser("eda", help="调用嘉立创EDA专业版内置 CLI (easyeda-pro) 桥接能力")
+    p_eda = sub.add_parser("eda", help="调用嘉立创EDA专业版内置 CLI (lceda-pro / easyeda-pro) 桥接能力")
     eda_sub = p_eda.add_subparsers(dest="eda_command", required=True)
     eda_sub.add_parser("sessions", help="列出当前打开的嘉立创EDA专业版窗口会话")
-    p_api = eda_sub.add_parser("api-search", help="通过 easyeda-pro doc api --search 查询扩展 API")
+    p_api = eda_sub.add_parser("api-search", help="通过 doc api --search 查询扩展 API")
     p_api.add_argument("keyword", help="API 搜索关键字，如 pcb_PrimitiveLine")
+    eda_sub.add_parser("verify-apis", help="核验全部修复补丁使用的扩展 API 签名")
+    p_val = eda_sub.add_parser("validate", help="调用官方 lceda-pro format validate 校验 .esch2/.epcb2 源文件")
+    p_val.add_argument("file", help="V3 源文件路径（如 pcb/PCB1.epcb2）")
+    p_val.add_argument("--lenient", action="store_true", help="将旧版缺失必填字段降级为警告")
 
     # audit
-    p_audit = sub.add_parser("audit", help="离线审查 .eprj3 目录或 .epro 归档包")
-    p_audit.add_argument("project", help="工程路径 (.eprj3 目录 / .eprj3 文件 / .epro 压缩包)")
+    p_audit = sub.add_parser("audit", help="离线审查 .eprj3 目录或 .epro/.epro2 归档包")
+    p_audit.add_argument("project", help="工程路径 (.eprj3 目录 / .eprj3 文件 / .epro/.epro2 压缩包)")
     p_audit.add_argument("--strict", action="store_true", help="严格模式：警告也返回非零退出码")
     p_audit.add_argument("--format", choices=["json", "md", "html"], default="md", help="输出格式")
     p_audit.add_argument("--output", help="输出文件路径（不指定则打印到 stdout）")
@@ -101,12 +111,25 @@ def build_parser() -> argparse.ArgumentParser:
     p_diff.add_argument("--output", help="输出文件路径")
 
     # fix-plan
-    p_fix = sub.add_parser("fix-plan", help="生成安全修复计划、目标验收表与 JS 补丁")
+    p_fix = sub.add_parser("fix-plan", help="生成安全修复计划、目标验收表，并支持 CLI 在线执行闭环")
     p_fix.add_argument("project", help="工程路径")
-    p_fix.add_argument("--apply", action="store_true", help="实际通过 easyeda-pro invoke 执行可自动修复的补丁（默认 dry-run）")
-    p_fix.add_argument("--session", default="", help="嘉立创EDA 窗口会话 ID（配合 --apply 使用）")
+    p_fix.add_argument("--apply", action="store_true", help="执行可自动修复补丁（默认 dry-run）")
+    p_fix.add_argument("--engine", choices=["auto", "cli", "source"], default="auto", help="执行引擎：auto（优先 CLI 会话，未登录自动回退 V3 追加补丁+官方校验）| cli | source")
+    p_fix.add_argument("--session", default="", help="已有嘉立创EDA 会话 ID（不传且开启 --auto-open 则自动无头打开）")
+    p_fix.add_argument("--auto-open", action="store_true", help="自动打开 `.eprj3` 会话执行修复、保存落盘并关闭会话")
+    p_fix.add_argument("--no-headless", action="store_true", help="配合 --auto-open 显示可见编辑器窗口（默认无头）")
+    p_fix.add_argument("--no-snapshot", action="store_true", help="跳过执行前自动快照备份（不推荐）")
+    p_fix.add_argument("--no-recheck", action="store_true", help="跳过落盘后重审对比")
+    p_fix.add_argument("--strict", action="store_true", help="重审时使用严格模式")
     p_fix.add_argument("--format", choices=["json", "md"], default="md", help="输出格式")
     p_fix.add_argument("--output", help="输出文件路径")
+
+    # rollback / snapshot
+    p_rb = sub.add_parser("rollback", help="管理或一键回滚 `.eprj3` 执行前快照")
+    p_rb.add_argument("project", help="`.eprj3` 工程目录路径")
+    p_rb.add_argument("--snapshot", default="", help="指定快照 ID（默认恢复最新快照）")
+    p_rb.add_argument("--list", action="store_true", help="仅列出全部可用快照")
+    p_rb.add_argument("--create", action="store_true", help="手动创建一个当前状态快照")
 
     # agent
     p_agent = sub.add_parser("agent", help="运行多步 Tool-Calling AI Agent 完整质检与修复建议闭环")
@@ -148,6 +171,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "eda":
             if args.eda_command == "sessions":
                 res = list_sessions()
+            elif args.eda_command == "verify-apis":
+                res = verify_patch_apis()
+            elif args.eda_command == "validate":
+                res = validate_format(args.file, lenient=args.lenient)
             else:
                 res = search_api_docs(args.keyword)
             print(json.dumps(res, ensure_ascii=False, indent=2))
@@ -180,17 +207,45 @@ def main(argv: list[str] | None = None) -> int:
             audit = run_audit(project)
             plan = generate_fix_plan(audit)
             if args.apply:
-                if not args.session:
-                    print("[jlc-guard 错误] 使用 --apply 时必须通过 --session <id> 指定嘉立创EDA 会话 ID。", file=sys.stderr)
+                if args.engine == "cli" and not args.session and not args.auto_open:
+                    print(
+                        "[jlc-guard 错误] --engine cli 使用 --apply 时请指定 --session <id> 或添加 --auto-open。",
+                        file=sys.stderr,
+                    )
                     return 1
-                exec_res = apply_fix_plan(plan, session_id=args.session, dry_run=False)
-                output_payload = {"plan": plan, "execution": exec_res}
-                _write_output(json.dumps(output_payload, ensure_ascii=False, indent=2), args.output)
-                return 0 if exec_res["failed"] == 0 else 2
+                exec_res = apply_fix_plan(
+                    plan,
+                    session_id=args.session,
+                    dry_run=False,
+                    project_path=args.project,
+                    auto_open=args.auto_open,
+                    headless=not args.no_headless,
+                    snapshot=not args.no_snapshot,
+                    recheck=not args.no_recheck,
+                    strict=args.strict,
+                    engine=args.engine,
+                )
+                if args.format == "json":
+                    _write_output(json.dumps({"plan": plan, "execution": exec_res}, ensure_ascii=False, indent=2), args.output)
+                else:
+                    _write_output(render_apply_report_markdown(plan, exec_res), args.output)
+                return 0 if exec_res.get("ok") else 2
             if args.format == "json":
                 _write_output(json.dumps(plan, ensure_ascii=False, indent=2), args.output)
             else:
                 _write_output(render_fix_plan_markdown(plan), args.output)
+            return 0
+
+        if args.command == "rollback":
+            if args.create:
+                meta = create_snapshot(args.project, note="manual snapshot")
+                print(json.dumps(meta, ensure_ascii=False, indent=2))
+                return 0
+            if args.list:
+                print(json.dumps(list_snapshots(args.project), ensure_ascii=False, indent=2))
+                return 0
+            res = rollback_snapshot(args.project, snapshot_id=args.snapshot or None)
+            print(json.dumps(res, ensure_ascii=False, indent=2))
             return 0
 
         if args.command == "agent":
@@ -229,7 +284,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "mcp":
             return serve_stdio()
 
-    except ProjectParseError as exc:
+    except (ProjectParseError, SnapshotError) as exc:
         print(f"[jlc-guard 错误] {exc}", file=sys.stderr)
         return 1
 
