@@ -1,16 +1,59 @@
-{"type": "COMPONENT", "id": "c1", "ticket": 1}||{"designator": "U1", "value": "ESP32-S3-WROOM-1", "footprint": "ESP32-S3-WROOM-1", "lcscPart": "C2913202", "category": "mcu"}|
-{"type": "COMPONENT", "id": "c2", "ticket": 2}||{"designator": "U2", "value": "AMS1117-3.3", "footprint": "SOT-223", "lcscPart": "", "category": "regulator"}|
-{"type": "COMPONENT", "id": "c3", "ticket": 3}||{"designator": "R1", "value": "10k", "footprint": "R0603", "lcscPart": "C25804"}|
-{"type": "COMPONENT", "id": "c4", "ticket": 4}||{"designator": "R2", "value": "4.7k", "footprint": "", "lcscPart": "BAD_CODE"}|
-{"type": "COMPONENT", "id": "c5", "ticket": 5}||{"designator": "LED1", "value": "Green", "footprint": "LED0603", "lcscPart": "C72043"}|
-{"type": "COMPONENT", "id": "c6", "ticket": 6}||{"designator": "C1", "value": "10uF", "footprint": "C0805", "lcscPart": "C15850", "category": "capacitor"}|
-{"type": "COMPONENT", "id": "c7", "ticket": 7}||{"designator": "J1", "value": "", "footprint": "TYPE-C-16P", "lcscPart": "C2765186"}|
-{"type": "NET_CONNECTION", "id": "n1", "ticket": 10}||{"netName": "3V3", "designator": "U1", "pin": "3V3"}|
-{"type": "NET_CONNECTION", "id": "n2", "ticket": 11}||{"netName": "3V3", "designator": "U2", "pin": "VOUT"}|
-{"type": "NET_CONNECTION", "id": "n3", "ticket": 12}||{"netName": "5V", "designator": "U2", "pin": "VIN"}|
-{"type": "NET_CONNECTION", "id": "n4", "ticket": 13}||{"netName": "5V", "designator": "C1", "pin": "1"}|
-{"type": "NET_CONNECTION", "id": "n5", "ticket": 14}||{"netName": "5V", "designator": "J1", "pin": "VBUS"}|
-{"type": "NET_CONNECTION", "id": "n6", "ticket": 15}||{"netName": "GND", "designator": "U1", "pin": "GND"}|
-{"type": "NET_CONNECTION", "id": "n7", "ticket": 16}||{"netName": "GND", "designator": "U2", "pin": "GND"}|
-{"type": "NET_CONNECTION", "id": "n8", "ticket": 17}||{"netName": "GND", "designator": "C1", "pin": "2"}|
-{"type": "NET_CONNECTION", "id": "n9", "ticket": 18}||{"netName": "I2C_SDA_TYPO", "designator": "U1", "pin": "GPIO8"}|
+{"type":"DOCHEAD","ticket":1}||{"docType": "SCH_PAGE", "client": "jlc-guard-sample", "uuid": "uuid-case1-sch", "version": 1}|
+{"type": "COMPONENT", "id": "sc_u1", "ticket": 10}||{"partId": "p_sc_u1", "x": 100, "y": 100, "rotation": 0, "isMirror": false, "attrs": {}, "zIndex": 1, "groupId": "", "locked": false}|
+{"type": "ATTR", "id": "sc_u1_a0", "ticket": 11}||{"parentId": "sc_u1", "key": "Designator", "value": "U1", "keyVisible": false, "valueVisible": true, "x": 100, "y": 100, "fontSize": 20, "zIndex": 2}|
+{"type": "ATTR", "id": "sc_u1_a1", "ticket": 12}||{"parentId": "sc_u1", "key": "Value", "value": "ESP32-S3-WROOM-1", "keyVisible": false, "valueVisible": true, "x": 100, "y": 100, "fontSize": 20, "zIndex": 3}|
+{"type": "ATTR", "id": "sc_u1_a2", "ticket": 13}||{"parentId": "sc_u1", "key": "Footprint", "value": "ESP32-S3-WROOM-1", "keyVisible": false, "valueVisible": false, "x": 100, "y": 100, "fontSize": 20, "zIndex": 4}|
+{"type": "ATTR", "id": "sc_u1_a3", "ticket": 14}||{"parentId": "sc_u1", "key": "Supplier Part", "value": "C2913202", "keyVisible": false, "valueVisible": false, "x": 100, "y": 100, "fontSize": 20, "zIndex": 5}|
+{"type": "ATTR", "id": "sc_u1_a4", "ticket": 15}||{"parentId": "sc_u1", "key": "Category", "value": "mcu", "keyVisible": false, "valueVisible": false, "x": 100, "y": 100, "fontSize": 20, "zIndex": 6}|
+{"type": "COMPONENT", "id": "sc_u2", "ticket": 20}||{"partId": "p_sc_u2", "x": 300, "y": 100, "rotation": 0, "isMirror": false, "attrs": {}, "zIndex": 1, "groupId": "", "locked": false}|
+{"type": "ATTR", "id": "sc_u2_a0", "ticket": 21}||{"parentId": "sc_u2", "key": "Designator", "value": "U2", "keyVisible": false, "valueVisible": true, "x": 300, "y": 100, "fontSize": 20, "zIndex": 2}|
+{"type": "ATTR", "id": "sc_u2_a1", "ticket": 22}||{"parentId": "sc_u2", "key": "Value", "value": "AMS1117-3.3", "keyVisible": false, "valueVisible": true, "x": 300, "y": 100, "fontSize": 20, "zIndex": 3}|
+{"type": "ATTR", "id": "sc_u2_a2", "ticket": 23}||{"parentId": "sc_u2", "key": "Footprint", "value": "SOT-223", "keyVisible": false, "valueVisible": false, "x": 300, "y": 100, "fontSize": 20, "zIndex": 4}|
+{"type": "ATTR", "id": "sc_u2_a3", "ticket": 24}||{"parentId": "sc_u2", "key": "Category", "value": "regulator", "keyVisible": false, "valueVisible": false, "x": 300, "y": 100, "fontSize": 20, "zIndex": 5}|
+{"type": "COMPONENT", "id": "sc_r1a", "ticket": 30}||{"partId": "p_sc_r1a", "x": 500, "y": 100, "rotation": 0, "isMirror": false, "attrs": {}, "zIndex": 1, "groupId": "", "locked": false}|
+{"type": "ATTR", "id": "sc_r1a_a0", "ticket": 31}||{"parentId": "sc_r1a", "key": "Designator", "value": "R1", "keyVisible": false, "valueVisible": true, "x": 500, "y": 100, "fontSize": 20, "zIndex": 2}|
+{"type": "ATTR", "id": "sc_r1a_a1", "ticket": 32}||{"parentId": "sc_r1a", "key": "Value", "value": "10k", "keyVisible": false, "valueVisible": true, "x": 500, "y": 100, "fontSize": 20, "zIndex": 3}|
+{"type": "ATTR", "id": "sc_r1a_a2", "ticket": 33}||{"parentId": "sc_r1a", "key": "Footprint", "value": "R0603", "keyVisible": false, "valueVisible": false, "x": 500, "y": 100, "fontSize": 20, "zIndex": 4}|
+{"type": "ATTR", "id": "sc_r1a_a3", "ticket": 34}||{"parentId": "sc_r1a", "key": "Supplier Part", "value": "C25804", "keyVisible": false, "valueVisible": false, "x": 500, "y": 100, "fontSize": 20, "zIndex": 5}|
+{"type": "COMPONENT", "id": "sc_r1b", "ticket": 40}||{"partId": "p_sc_r1b", "x": 560, "y": 100, "rotation": 0, "isMirror": false, "attrs": {}, "zIndex": 1, "groupId": "", "locked": false}|
+{"type": "ATTR", "id": "sc_r1b_a0", "ticket": 41}||{"parentId": "sc_r1b", "key": "Designator", "value": "R1", "keyVisible": false, "valueVisible": true, "x": 560, "y": 100, "fontSize": 20, "zIndex": 2}|
+{"type": "ATTR", "id": "sc_r1b_a1", "ticket": 42}||{"parentId": "sc_r1b", "key": "Value", "value": "10k", "keyVisible": false, "valueVisible": true, "x": 560, "y": 100, "fontSize": 20, "zIndex": 3}|
+{"type": "ATTR", "id": "sc_r1b_a2", "ticket": 43}||{"parentId": "sc_r1b", "key": "Footprint", "value": "R0603", "keyVisible": false, "valueVisible": false, "x": 560, "y": 100, "fontSize": 20, "zIndex": 4}|
+{"type": "ATTR", "id": "sc_r1b_a3", "ticket": 44}||{"parentId": "sc_r1b", "key": "Supplier Part", "value": "C25804", "keyVisible": false, "valueVisible": false, "x": 560, "y": 100, "fontSize": 20, "zIndex": 5}|
+{"type": "COMPONENT", "id": "sc_r2", "ticket": 50}||{"partId": "p_sc_r2", "x": 620, "y": 100, "rotation": 0, "isMirror": false, "attrs": {}, "zIndex": 1, "groupId": "", "locked": false}|
+{"type": "ATTR", "id": "sc_r2_a0", "ticket": 51}||{"parentId": "sc_r2", "key": "Designator", "value": "R2", "keyVisible": false, "valueVisible": true, "x": 620, "y": 100, "fontSize": 20, "zIndex": 2}|
+{"type": "ATTR", "id": "sc_r2_a1", "ticket": 52}||{"parentId": "sc_r2", "key": "Value", "value": "4.7k", "keyVisible": false, "valueVisible": true, "x": 620, "y": 100, "fontSize": 20, "zIndex": 3}|
+{"type": "ATTR", "id": "sc_r2_a2", "ticket": 53}||{"parentId": "sc_r2", "key": "Supplier Part", "value": "BAD_CODE", "keyVisible": false, "valueVisible": false, "x": 620, "y": 100, "fontSize": 20, "zIndex": 4}|
+{"type": "COMPONENT", "id": "sc_led1", "ticket": 60}||{"partId": "p_sc_led1", "x": 700, "y": 100, "rotation": 0, "isMirror": false, "attrs": {}, "zIndex": 1, "groupId": "", "locked": false}|
+{"type": "ATTR", "id": "sc_led1_a0", "ticket": 61}||{"parentId": "sc_led1", "key": "Designator", "value": "LED1", "keyVisible": false, "valueVisible": true, "x": 700, "y": 100, "fontSize": 20, "zIndex": 2}|
+{"type": "ATTR", "id": "sc_led1_a1", "ticket": 62}||{"parentId": "sc_led1", "key": "Value", "value": "Green", "keyVisible": false, "valueVisible": true, "x": 700, "y": 100, "fontSize": 20, "zIndex": 3}|
+{"type": "ATTR", "id": "sc_led1_a2", "ticket": 63}||{"parentId": "sc_led1", "key": "Footprint", "value": "LED0603", "keyVisible": false, "valueVisible": false, "x": 700, "y": 100, "fontSize": 20, "zIndex": 4}|
+{"type": "ATTR", "id": "sc_led1_a3", "ticket": 64}||{"parentId": "sc_led1", "key": "Supplier Part", "value": "C72043", "keyVisible": false, "valueVisible": false, "x": 700, "y": 100, "fontSize": 20, "zIndex": 5}|
+{"type": "COMPONENT", "id": "sc_c1", "ticket": 70}||{"partId": "p_sc_c1", "x": 760, "y": 100, "rotation": 0, "isMirror": false, "attrs": {}, "zIndex": 1, "groupId": "", "locked": false}|
+{"type": "ATTR", "id": "sc_c1_a0", "ticket": 71}||{"parentId": "sc_c1", "key": "Designator", "value": "C1", "keyVisible": false, "valueVisible": true, "x": 760, "y": 100, "fontSize": 20, "zIndex": 2}|
+{"type": "ATTR", "id": "sc_c1_a1", "ticket": 72}||{"parentId": "sc_c1", "key": "Value", "value": "10uF", "keyVisible": false, "valueVisible": true, "x": 760, "y": 100, "fontSize": 20, "zIndex": 3}|
+{"type": "ATTR", "id": "sc_c1_a2", "ticket": 73}||{"parentId": "sc_c1", "key": "Footprint", "value": "C0805", "keyVisible": false, "valueVisible": false, "x": 760, "y": 100, "fontSize": 20, "zIndex": 4}|
+{"type": "ATTR", "id": "sc_c1_a3", "ticket": 74}||{"parentId": "sc_c1", "key": "Supplier Part", "value": "C15850", "keyVisible": false, "valueVisible": false, "x": 760, "y": 100, "fontSize": 20, "zIndex": 5}|
+{"type": "ATTR", "id": "sc_c1_a4", "ticket": 75}||{"parentId": "sc_c1", "key": "Category", "value": "capacitor", "keyVisible": false, "valueVisible": false, "x": 760, "y": 100, "fontSize": 20, "zIndex": 6}|
+{"type": "COMPONENT", "id": "sc_c2", "ticket": 80}||{"partId": "p_sc_c2", "x": 820, "y": 100, "rotation": 0, "isMirror": false, "attrs": {}, "zIndex": 1, "groupId": "", "locked": false}|
+{"type": "ATTR", "id": "sc_c2_a0", "ticket": 81}||{"parentId": "sc_c2", "key": "Designator", "value": "C2", "keyVisible": false, "valueVisible": true, "x": 820, "y": 100, "fontSize": 20, "zIndex": 2}|
+{"type": "ATTR", "id": "sc_c2_a1", "ticket": 82}||{"parentId": "sc_c2", "key": "Value", "value": "10pF", "keyVisible": false, "valueVisible": true, "x": 820, "y": 100, "fontSize": 20, "zIndex": 3}|
+{"type": "ATTR", "id": "sc_c2_a2", "ticket": 83}||{"parentId": "sc_c2", "key": "Footprint", "value": "C0402", "keyVisible": false, "valueVisible": false, "x": 820, "y": 100, "fontSize": 20, "zIndex": 4}|
+{"type": "ATTR", "id": "sc_c2_a3", "ticket": 84}||{"parentId": "sc_c2", "key": "Supplier Part", "value": "C1546", "keyVisible": false, "valueVisible": false, "x": 820, "y": 100, "fontSize": 20, "zIndex": 5}|
+{"type": "ATTR", "id": "sc_c2_a4", "ticket": 85}||{"parentId": "sc_c2", "key": "Category", "value": "capacitor", "keyVisible": false, "valueVisible": false, "x": 820, "y": 100, "fontSize": 20, "zIndex": 6}|
+{"type": "COMPONENT", "id": "sc_j1", "ticket": 90}||{"partId": "p_sc_j1", "x": 900, "y": 100, "rotation": 0, "isMirror": false, "attrs": {}, "zIndex": 1, "groupId": "", "locked": false}|
+{"type": "ATTR", "id": "sc_j1_a0", "ticket": 91}||{"parentId": "sc_j1", "key": "Designator", "value": "J1", "keyVisible": false, "valueVisible": true, "x": 900, "y": 100, "fontSize": 20, "zIndex": 2}|
+{"type": "ATTR", "id": "sc_j1_a1", "ticket": 92}||{"parentId": "sc_j1", "key": "Footprint", "value": "TYPE-C-16P", "keyVisible": false, "valueVisible": false, "x": 900, "y": 100, "fontSize": 20, "zIndex": 3}|
+{"type": "ATTR", "id": "sc_j1_a2", "ticket": 93}||{"parentId": "sc_j1", "key": "Supplier Part", "value": "C2765186", "keyVisible": false, "valueVisible": false, "x": 900, "y": 100, "fontSize": 20, "zIndex": 4}|
+{"type": "COMPONENT", "id": "sc_tp1", "ticket": 100}||{"partId": "p_sc_tp1", "x": 960, "y": 100, "rotation": 0, "isMirror": false, "attrs": {}, "zIndex": 1, "groupId": "", "locked": false}|
+{"type": "ATTR", "id": "sc_tp1_a0", "ticket": 101}||{"parentId": "sc_tp1", "key": "Designator", "value": "TP1", "keyVisible": false, "valueVisible": true, "x": 960, "y": 100, "fontSize": 20, "zIndex": 2}|
+{"type": "ATTR", "id": "sc_tp1_a1", "ticket": 102}||{"parentId": "sc_tp1", "key": "Footprint", "value": "TP-1MM", "keyVisible": false, "valueVisible": false, "x": 960, "y": 100, "fontSize": 20, "zIndex": 3}|
+{"type": "COMPONENT", "id": "sc_h1", "ticket": 110}||{"partId": "p_sc_h1", "x": 1020, "y": 100, "rotation": 0, "isMirror": false, "attrs": {}, "zIndex": 1, "groupId": "", "locked": false}|
+{"type": "ATTR", "id": "sc_h1_a0", "ticket": 111}||{"parentId": "sc_h1", "key": "Designator", "value": "H1", "keyVisible": false, "valueVisible": true, "x": 1020, "y": 100, "fontSize": 20, "zIndex": 2}|
+{"type": "ATTR", "id": "sc_h1_a1", "ticket": 112}||{"parentId": "sc_h1", "key": "Footprint", "value": "M3-HOLE", "keyVisible": false, "valueVisible": false, "x": 1020, "y": 100, "fontSize": 20, "zIndex": 3}|
+{"type": "ATTR", "id": "sc_h1_a2", "ticket": 113}||{"parentId": "sc_h1", "key": "Add into BOM", "value": "false", "keyVisible": false, "valueVisible": false, "x": 1020, "y": 100, "fontSize": 20, "zIndex": 4}|
+{"type": "COMPONENT", "id": "sc_stale", "ticket": 120}||{"partId": "p_sc_stale", "x": 1100, "y": 100, "rotation": 0, "isMirror": false, "attrs": {}, "zIndex": 1, "groupId": "", "locked": false}|
+{"type": "ATTR", "id": "sc_stale_a0", "ticket": 121}||{"parentId": "sc_stale", "key": "Designator", "value": "U99", "keyVisible": false, "valueVisible": true, "x": 1100, "y": 100, "fontSize": 20, "zIndex": 2}|
+{"type": "ATTR", "id": "sc_stale_a1", "ticket": 122}||{"parentId": "sc_stale", "key": "Value", "value": "OLD_IC", "keyVisible": false, "valueVisible": true, "x": 1100, "y": 100, "fontSize": 20, "zIndex": 3}|
+{"type": "ATTR", "id": "sc_stale_a2", "ticket": 123}||{"parentId": "sc_stale", "key": "Footprint", "value": "SOIC-8", "keyVisible": false, "valueVisible": false, "x": 1100, "y": 100, "fontSize": 20, "zIndex": 4}|
+{"type": "COMPONENT", "id": "sc_stale", "ticket": 125}||""|

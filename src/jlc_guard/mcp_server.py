@@ -9,7 +9,7 @@ from typing import Any
 from . import __version__
 from .agent import run_agent_review
 from .diff_engine import diff_projects, render_diff_markdown
-from .eda_bridge import doctor
+from .eda_bridge import doctor, list_sessions, search_api_docs
 from .fix_planner import generate_fix_plan, render_fix_plan_markdown
 from .llm_providers import list_providers
 from .parser import ProjectParseError, load_project
@@ -22,8 +22,24 @@ TOOLS: list[dict[str, Any]] = [
         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
     },
     {
+        "name": "jlc_eda_sessions",
+        "description": "通过 easyeda-pro CLI 列出当前打开的嘉立创EDA专业版编辑器窗口会话。",
+        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+    },
+    {
+        "name": "jlc_eda_api_search",
+        "description": "通过 easyeda-pro doc api --search 查询嘉立创EDA专业版真实扩展 API 签名。",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "keyword": {"type": "string", "description": "API 关键字，例如 pcb_PrimitiveLine"},
+            },
+            "required": ["keyword"],
+        },
+    },
+    {
         "name": "jlc_audit",
-        "description": "离线审查嘉立创EDA专业版 .eprj3 目录或 .epro 工程包，输出 ERC/DFM/BOM/SI-PI 问题与健康分。",
+        "description": "离线审查嘉立创EDA专业版 .eprj3 目录或 .epro/.epro2 工程包，输出 ERC/DFM/BOM/SI-PI 问题与健康分。",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -35,7 +51,7 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "jlc_diff",
-        "description": "对比两个版本的嘉立创EDA专业版工程，输出语义级器件/网络/PCB 指标差异报告。",
+        "description": "对比两个版本的嘉立创EDA专业版工程，输出语义级器件/网络/走线/过孔/PCB 指标差异报告。",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -58,11 +74,12 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "jlc_agent_review",
-        "description": "运行完整 AI Agent 质检闭环（支持 deepseek/qwen/openai/claude/gemini/ollama/mock）。",
+        "description": "运行多步 Tool-Calling AI Agent 质检闭环（支持 deepseek/qwen/openai/claude/gemini/ollama/mock）。",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "project_path": {"type": "string", "description": "工程路径"},
+                "baseline_path": {"type": "string", "description": "可选：基线工程路径"},
                 "provider": {"type": "string", "description": "大模型提供商", "default": "mock"},
                 "model": {"type": "string", "description": "可选模型名"},
             },
@@ -77,6 +94,13 @@ def _handle_tool_call(name: str, args: dict[str, Any]) -> dict[str, Any]:
         if name == "jlc_doctor":
             payload = {"doctor": doctor(), "llm_providers": list_providers()}
             return {"content": [{"type": "text", "text": json.dumps(payload, ensure_ascii=False, indent=2)}]}
+
+        if name == "jlc_eda_sessions":
+            return {"content": [{"type": "text", "text": json.dumps(list_sessions(), ensure_ascii=False, indent=2)}]}
+
+        if name == "jlc_eda_api_search":
+            res = search_api_docs(str(args["keyword"]))
+            return {"content": [{"type": "text", "text": json.dumps(res, ensure_ascii=False, indent=2)}]}
 
         if name == "jlc_audit":
             project = load_project(args["project_path"])
@@ -100,7 +124,9 @@ def _handle_tool_call(name: str, args: dict[str, Any]) -> dict[str, Any]:
                 project_path=args["project_path"],
                 provider=str(args.get("provider", "mock")),
                 model=args.get("model"),
+                baseline_path=args.get("baseline_path"),
             )
+            review.pop("audit_result", None)
             return {"content": [{"type": "text", "text": json.dumps(review, ensure_ascii=False, indent=2)}]}
 
         return {"isError": True, "content": [{"type": "text", "text": f"未知工具: {name}"}]}

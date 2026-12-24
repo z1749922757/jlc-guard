@@ -1,45 +1,52 @@
-# jlc-guard · 嘉立创EDA专业版 AI 硬件质检与安全修复 Agent
+# jlc-guard · 嘉立创EDA专业版离线质检、语义 Diff 与多步 AI Agent
 
 `#嘉立创EDA AI生态热身赛`
 
-**jlc-guard** 是面向 **嘉立创EDA专业版（`.eprj3` / `.epro` / 内置 CLI / MCP）** 的开源 **AI 硬件质检、语义 Diff、安全修复与 MCP 闭环 Agent**。
+**jlc-guard** 是面向 **嘉立创EDA专业版（`.eprj3` / `.epro` / `.epro2` / 内置 CLI / MCP）** 的开源 **离线硬件质检、语义级 Git Diff、安全修复补丁与多步 Tool-Calling AI Agent**。
 
-> 在 “Vibe Hardware / 许愿式硬件开发” 时代，AI 写原理图与 PCB 很快，但容易**漏接去耦电容、漏绑或错填 LCSC 料号、违反嘉立创 DFM 工艺下限、产生悬空网络**，且 `.eprj3` 变更难以做 Git 评审。  
-> `jlc-guard` 在打样前为你把好最后一道关：**零第三方依赖开箱即用，既支持离线 CI 批跑，也支持多模型 AI Agent 推理与 MCP 挂载，还预留了 `easyeda-pro invoke` 在线修复补丁接口。**
-
----
-
-## 核心亮点
-
-1. **直接解析 `.eprj3` / `.epro`（无需 GUI）**：原生支持嘉立创EDA专业版 `.eprj3` 目录（`.esch2` / `.epcb2` 的 `outer||inner|` 日志格式）与 `.epro` / `.zip` 归档包，适合本地自检与 GitHub Actions CI。
-2. **12 条高价值 ERC / DFM / BOM / SI-PI 规则**：
-   - `JLC-BOM-001/002/003`：LCSC 料号缺失/格式异常、封装缺失
-   - `JLC-ERC-001/002/003`：位号重复、悬空单节点网络、器件未放置到 PCB
-   - `JLC-SIPI-001`：芯片电源网络去耦电容检查
-   - `JLC-DFM-001~005`：最小线宽、电源走线宽度、过孔钻孔下限、过孔焊环宽度、丝印上焊盘
-   - `JLC-QUA-001`：器件标称值完整性检查
-3. **语义级 Git Diff**：不再对着原始 JSON 肉眼找不同——精确对比器件增删改、LCSC 料号变化、网络与引脚连接变化、PCB 最小线宽/孔径指标。
-4. **安全修复计划（默认 Dry-Run）**：每条告警自动附带**目标验收表、影响范围、检验依据、回滚说明与 `easyeda-pro invoke` JS 补丁脚本**。
-5. **多厂商大模型 Agent 统一适配**：内置统一协议层（零第三方依赖），支持 **DeepSeek、通义千问 Qwen、OpenAI、Anthropic Claude、Google Gemini、Ollama 本地模型**，以及 **`mock` 离线确定性推理引擎**（缺少 API Key 时自动优雅降级，确保评委与 CI 100% 可复现）。
-6. **原生 MCP Server (`stdio`)**：直接挂载到 Cursor、Claude Code、Codex、Google Antigravity 等 AI 客户端。
-7. **交互式中文 HTML 审查报告**：带健康分、KPI 卡片、严重度一键筛选与 AI 分析摘要，适合团队审阅与录屏演示。
+> 与 GitHub 上大多数“依赖桌面端 + 插件实时画图”的 MCP 桥接工具互补，`jlc-guard` 专注解决 **Git / CI 离线审查、版本语义对比与打样前安全把关**：零第三方依赖、无需启动 GUI 即可运行，同时预留 `easyeda-pro` CLI 在线查询与修复闭环接口。
 
 ---
 
-## 快速安装与环境检查
+## 核心特性
 
-要求：**Python >= 3.10**（核心功能零第三方依赖，不需要 `pip install` 任何外部库）。
+1. **对齐官方 V3 & V2 格式规范**：
+   - 解析官方 `easyeda/easyeda-format-skill` V3 `outer||inner|` append-only 日志格式（`DOCHEAD`、`COMPONENT` + 子 `ATTR`、`LINE`、`VIA`、`PAD`、`PAD_NET`、`NET`、`STRING`），支持 **`ticket` 乱序归并**与 **`||""|` 删除标记回放**。
+   - 兼容 EasyEDA Pro V2 `.epro` 归档包中的 `.esch` / `.epcb` 数组行格式。
+2. **真实几何与跨文档对账**：
+   - 自动比对 `SCH` 与 `PCB` 位号，识别真实**未放置器件**（`JLC-ERC-003`）。
+   - 计算 PCB 焊盘（`PAD`）与丝印层 `STRING/ATTR` 的真实包围盒重叠（`JLC-DFM-005`）。
+   - 仅统计铜层走线（过滤丝印/机械层图形线），严格保留 `0` 线宽 / `0` 孔径等异常值。
+3. **12 条 ERC / DFM / BOM / SI-PI 精准规则**：
+   - `JLC-ERC-001`：按原理图/PCB 独立检测重复位号
+   - `JLC-ERC-002`：悬空单节点网络（按 `(designator, pin)` 去重，排除测试点/NC）
+   - `JLC-ERC-003`：真实原理图 ↔ PCB 未放置器件
+   - `JLC-BOM-001/002/003`：LCSC 料号缺失/异常与缺失封装（自动排除 `TP/H/MH/FID` 及 `Add into BOM=false` 非贴片件）
+   - `JLC-SIPI-001`：IC 电源去耦电容检查（要求跨接至 GND 且容值 >= 10nF，过滤 10pF 等高频小电容）
+   - `JLC-DFM-001~005`：最小线宽、电源线宽、过孔钻孔、过孔焊环、真实丝印上焊盘
+   - `JLC-QUA-001`：BOM 器件标称值完整性检查
+4. **语义级 Git Diff**：精确输出器件增删改、重复位号变化、网络与引脚连接变化、按图元 ID 追踪的走线/过孔属性修改、设计规则变化与 PCB 指标对比。
+5. **多步 Tool-Calling AI Agent（零幻觉 + 优雅降级）**：
+   - 内置工具：`audit_project`、`inspect_component`、`inspect_net`、`lookup_eda_api`、`diff_with_baseline`、`build_fix_plan`。
+   - 完整记录 `agent_trace`（步骤、思考、工具、观察摘要），并在 HTML/Markdown 报告中展示。
+   - 统一适配 **DeepSeek、通义千问 Qwen、OpenAI、Anthropic Claude、Google Gemini、Ollama 本地模型** 与 **`mock` 离线确定性引擎**；缺少 Key 或接口返回异常时自动安全降级。
+6. **安全修复计划（默认 Dry-Run）**：使用 `json.dumps` 安全转义 JS 字面量，生成带回读校验的 `eda.pcb_PrimitiveLine.modify` / `eda.pcb_PrimitiveVia.modify` 补丁脚本；仅在显式传入 `--apply --session <id>` 时才调用 `easyeda-pro invoke`。
+7. **原生 MCP Server (`stdio`) & `eda` CLI 桥接**：暴露 7 个 MCP 工具，并支持 `jlc-guard eda sessions` / `api-search`。
+8. **交互式中文 HTML 报告**：包含健康分、KPI 卡片、Agent 推理轨迹、关键字搜索 + 严重度筛选、目标验收表与可折叠 JS 补丁预览。
+
+---
+
+## 快速开始
+
+要求：**Python >= 3.10**（零第三方依赖）。
 
 ```powershell
-# 1. 克隆仓库后进入目录
 cd jlc-guard
-
-# 2. 环境自检（自动探测嘉立创EDA CLI 与大模型 Key 状态）
 $env:PYTHONPATH = "src"
 python -m jlc_guard doctor
 ```
 
-（可选）安装为命令行工具：
+（可选）可编辑安装：
 
 ```powershell
 pip install -e .
@@ -48,24 +55,25 @@ jlc-guard doctor
 
 ---
 
-## 4 个可复现测试案例
+## 5 个可复现测试案例
 
-项目内置 `scripts/generate_examples.py` 与 `examples/` 目录，覆盖**缺陷检测、版本对比、干净工程严格通过、损坏文件异常处理**四类真实场景：
+所有样例由 [scripts/generate_examples.py](scripts/generate_examples.py) 按官方 V3/V2 格式生成（**注：目前为符合官方规范的构造样例，待补充嘉立创EDA专业版实机导出工程的交叉验证**）：
 
 | 案例 | 输入工程 | 运行命令 | 预期结果 |
 | --- | --- | --- | --- |
-| **案例 1：缺陷检出与修复闭环** | `examples/case1_esp32_iot_defects` | `python -m jlc_guard agent examples/case1_esp32_iot_defects --provider mock --format html --output artifacts/case1_esp32_report.html` | 退出码 `2`；准确检出缺失去耦电容、LCSC 异常/缺失、缺失封装、悬空网络、未放置器件、过细线宽、过小过孔/焊环与丝印上焊盘，并生成修复计划与交互式 HTML 报告 |
-| **案例 2：电源板 V1 → V2 语义 Diff** | `case2_power_buck_v1` vs `v2` | `python -m jlc_guard diff examples/case2_power_buck_v1 examples/case2_power_buck_v2 --format md --output artifacts/case2_diff_v1_v2.md` | 退出码 `0`；精确识别新增 `C2`、删除 `D1`、修改 `L1` 料号与 `R1` 阻值、新增 `PG` 网络以及最小线宽/孔径改善 |
-| **案例 3：干净传感器板严格通过（`.eprj3` & `.epro`）** | `examples/case3_sensor_clean` 及 `.epro` | `python -m jlc_guard audit examples/case3_sensor_clean --strict --format html --output artifacts/case3_sensor_report.html` | 退出码 `0`；健康分 **100/100**，LCSC 覆盖率 **100%**，零误报 |
-| **案例 4：损坏归档异常处理** | `examples/case4_corrupt_archive.epro` | `python -m jlc_guard audit examples/case4_corrupt_archive.epro` | 退出码 `1`；输出清晰中文报错信息，拒绝静默吞错 |
+| **案例 1：缺陷检出与多步 Agent** | `examples/case1_esp32_iot_defects`（V3 `.eprj3`） | `python -m jlc_guard agent examples/case1_esp32_iot_defects --provider mock --format html --output artifacts/case1_esp32_report.html` | 退出码 `2`；检出重复位号 `R1`、未放置 `LED1`、10pF 非去耦电容、LCSC/封装/悬空网络/线宽/过孔/焊环/真实丝印重叠；`U99` 已被 `ticket` 删除；`TP1`/`H1` 零误报 |
+| **案例 2：电源板 V1 → V2 语义 Diff** | `case2_power_buck_v1` vs `v2`（V3 `.eprj3`） | `python -m jlc_guard diff examples/case2_power_buck_v1 examples/case2_power_buck_v2 --format md --output artifacts/case2_diff_v1_v2.md` | 退出码 `0`；精确识别器件增删改、LCSC/阻值变更、新增 `PG` 网络及 `t1`/`t2`/`v1` 尺寸变更 |
+| **案例 3：干净传感器板（`.eprj3` & `.epro`）** | `examples/case3_sensor_clean` 及 `.epro` | `python -m jlc_guard audit examples/case3_sensor_clean --strict --format html --output artifacts/case3_sensor_report.html` | 退出码 `0`；健康分 **100/100**，LCSC 覆盖率 **100%**，零误报 |
+| **案例 4：损坏归档异常处理** | `examples/case4_corrupt_archive.epro` | `python -m jlc_guard audit examples/case4_corrupt_archive.epro` | 退出码 `1`；输出清晰中文报错，拒绝静默吞错 |
+| **案例 5：V2 旧版 `.epro` 数组行兼容** | `examples/case5_v2_legacy.epro` | `python -m jlc_guard audit examples/case5_v2_legacy.epro --strict --format md --output artifacts/case5_v2_report.md` | 退出码 `0`；识别为 `v2_array`，严格模式 **100/100** 通过 |
 
-一键跑完上述全部案例（Windows PowerShell）：
+一键复现全部案例：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/run_all_cases.ps1
 ```
 
-运行完整自动化测试套件：
+运行完整单元测试（含本地 Mock HTTP 协议测试与 MCP `stdio` 端到端管道测试）：
 
 ```powershell
 $env:PYTHONPATH = "src"
@@ -74,32 +82,13 @@ python -m unittest discover -s tests -v
 
 ---
 
-## 接入主流大模型（AI Agent 赛道）
+## 大模型配置与 MCP 挂载
 
-设置对应环境变量即可启用真实大模型分析（未设置时自动回退至离线确定性推理，绝不崩溃）：
+支持的环境变量：`DEEPSEEK_API_KEY`（`deepseek`）、`DASHSCOPE_API_KEY`（`qwen`）、`OPENAI_API_KEY`（`openai`）、`ANTHROPIC_API_KEY`（`claude`）、`GEMINI_API_KEY`（`gemini`）、`ollama` 本地服务。
 
-| 提供商 | `--provider` | 环境变量 | 默认模型 |
-| --- | --- | --- | --- |
-| DeepSeek | `deepseek` | `DEEPSEEK_API_KEY` | `deepseek-chat` |
-| 通义千问 Qwen | `qwen` | `DASHSCOPE_API_KEY` | `qwen-plus` |
-| OpenAI | `openai` | `OPENAI_API_KEY` | `gpt-4o-mini` |
-| Anthropic Claude | `claude` | `ANTHROPIC_API_KEY` | `claude-sonnet-4-20250514` |
-| Google Gemini | `gemini` | `GEMINI_API_KEY` | `gemini-2.5-flash` |
-| Ollama 本地模型 | `ollama` | 无需（默认 `localhost:11434`） | `qwen2.5-coder:7b` |
-| 离线确定性引擎 | `mock` | 无需 | `deterministic-offline-v1` |
+> 说明：项目测试套件已通过本地 Mock HTTP Server 覆盖 OpenAI / Anthropic / Gemini 三类协议及异常响应解析；提交参赛前建议填入你自己的真实 API Key 实测并记录模型兼容性结果。
 
-示例：
-
-```powershell
-$env:DEEPSEEK_API_KEY = "sk-your-key"
-python -m jlc_guard agent examples/case1_esp32_iot_defects --provider deepseek --format html --output artifacts/case1_deepseek.html
-```
-
----
-
-## 挂载为 MCP Server
-
-在 Cursor / Claude Code / Codex / Antigravity 的 MCP 配置中添加：
+MCP 配置示例：
 
 ```json
 {
@@ -115,19 +104,10 @@ python -m jlc_guard agent examples/case1_esp32_iot_defects --provider deepseek -
 }
 ```
 
-暴露的 MCP 工具：
-- `jlc_doctor`：检测本地 CLI 与大模型配置
-- `jlc_audit`：审查 `.eprj3` / `.epro` 工程
-- `jlc_diff`：输出两版工程语义 Diff
-- `jlc_fix_plan`：生成目标验收表与 JS 修复补丁
-- `jlc_agent_review`：运行完整 AI Agent 审查闭环
-
----
-
 ## 目标验收表
 
 详见 [ACCEPTANCE.md](ACCEPTANCE.md)。
 
 ## 开源协议
 
-[MIT License](LICENSE) · 欢迎 Star / Issue / PR！
+[MIT License](LICENSE)

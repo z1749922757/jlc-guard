@@ -11,12 +11,27 @@ from .parser import is_power_net
 LCSC_PART_RE = re.compile(r"^C\d{4,}$", re.IGNORECASE)
 IC_DESIGNATOR_RE = re.compile(r"^(U|IC)\d+", re.IGNORECASE)
 CAP_DESIGNATOR_RE = re.compile(r"^C\d+", re.IGNORECASE)
+NON_BOM_DESIGNATOR_RE = re.compile(r"^(TP|H|MH|M|FID|MARK|NT|LOGO)\d*$", re.IGNORECASE)
+GROUND_NET_RE = re.compile(r"^(GND|AGND|DGND|PGND|VSS|0V|COM)$", re.IGNORECASE)
+CAP_VALUE_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(p|n|u|µ|μ|m)?f?", re.IGNORECASE)
+
+MIN_DECOUPLING_CAP_NF = 10.0  # >= 0.01 uF (filters out e.g. 10pF crystal/RF caps)
 
 SEVERITY_PENALTY = {
     "critical": 15,
     "warning": 5,
     "info": 1,
 }
+
+
+def _is_non_bom_component(comp: Component) -> bool:
+    if not comp.add_into_bom:
+        return True
+    if NON_BOM_DESIGNATOR_RE.match(comp.designator.strip()):
+        return True
+    if comp.category.lower() in {"testpoint", "mounting_hole", "fiducial", "mechanical", "logo"}:
+        return True
+    return False
 
 
 def _is_ic_component(comp: Component) -> bool:
@@ -31,13 +46,43 @@ def _is_capacitor(comp: Component) -> bool:
     return bool(CAP_DESIGNATOR_RE.match(comp.designator))
 
 
+def _is_ground_net(net_name: str) -> bool:
+    return bool(GROUND_NET_RE.match(net_name.strip()))
+
+
+def _parse_capacitance_nf(value: str) -> float | None:
+    """Parse a capacitor value string (e.g. '100nF', '0.1uF', '10pF') into nanofarads."""
+    if not value:
+        return None
+    m = CAP_VALUE_RE.search(value.strip())
+    if not m:
+        return None
+    num = float(m.group(1))
+    unit = (m.group(2) or "").lower()
+    if unit == "p":
+        return num / 1000.0
+    if unit == "n":
+        return num
+    if unit in {"u", "µ", "μ"}:
+        return num * 1000.0
+    if unit == "m":
+        return num * 1_000_000.0
+    # Ambiguous unitless number
+    return None
+
+
+def _is_testpoint_designator(designator: str) -> bool:
+    return bool(re.match(r"^TP\d*$", designator.strip(), re.IGNORECASE))
+
+
 def run_audit(project: ProjectData, strict: bool = False) -> AuditResult:
     """Run all deterministic hardware quality rules on a parsed project."""
     findings: list[Finding] = []
     active_components = [c for c in project.components if not c.dnp]
+    bom_components = [c for c in active_components if not _is_non_bom_component(c)]
 
-    # JLC-BOM-001: Missing or malformed LCSC part number
-    for comp in active_components:
+    # JLC-BOM-001 / JLC-BOM-002: Missing or malformed LCSC part number (exclude TP/H/FID/non-BOM)
+    for comp in bom_components:
         if not comp.lcsc_part:
             findings.append(
                 Finding(
@@ -65,8 +110,13 @@ def run_audit(project: ProjectData, strict: bool = False) -> AuditResult:
                 )
             )
 
-    # JLC-BOM-003: Missing footprint
+    # JLC-BOM-003: Missing footprint (exclude purely virtual/non-PCB components)
     for comp in active_components:
+        if not comp.convert_to_pcb:
+            continue
+        if _is_non_bom_component(comp) and not comp.footprint.strip():
+            # Non-BOM items like TP/H may be placed directly on PCB without schematic footprint attr
+            continue
         if not comp.footprint.strip():
             findings.append(
                 Finding(
@@ -81,43 +131,65 @@ def run_audit(project: ProjectData, strict: bool = False) -> AuditResult:
                 )
             )
 
-    # JLC-ERC-001: Duplicate designators
-    des_counts = Counter(c.designator for c in project.components)
-    for des, count in sorted(des_counts.items()):
-        if count > 1:
-            findings.append(
-                Finding(
-                    rule_id="JLC-ERC-001",
-                    severity="critical",
-                    category="ERC",
-                    title="位号重复",
-                    message=f"位号 {des} 在工程中出现了 {count} 次，会导致网表冲突与贴片错误。",
-                    target=des,
-                    suggestion=f"使用嘉立创EDA 重新标注位号功能，确保 {des} 全局唯一。",
-                    evidence={"count": count},
+    # JLC-ERC-001: Duplicate designators counted separately per domain (sch / pcb)
+    dup_reported: set[str] = set()
+    if project.sch_designators:
+        sch_counts = Counter(project.sch_designators)
+        for des, count in sorted(sch_counts.items()):
+            if count > 1:
+                dup_reported.add(des)
+                findings.append(
+                    Finding(
+                        rule_id="JLC-ERC-001",
+                        severity="critical",
+                        category="ERC",
+                        title="原理图位号重复",
+                        message=f"位号 {des} 在原理图中出现了 {count} 次，会导致网表冲突与贴片错误。",
+                        target=des,
+                        suggestion=f"使用嘉立创EDA 重新标注位号功能，确保 {des} 全局唯一。",
+                        evidence={"count": count, "domain": "sch"},
+                    )
                 )
-            )
+    if project.pcb_designators:
+        pcb_counts = Counter(project.pcb_designators)
+        for des, count in sorted(pcb_counts.items()):
+            if count > 1 and des not in dup_reported:
+                findings.append(
+                    Finding(
+                        rule_id="JLC-ERC-001",
+                        severity="critical",
+                        category="ERC",
+                        title="PCB 位号重复",
+                        message=f"位号 {des} 在 PCB 中出现了 {count} 次，会导致贴片坐标与焊盘归属冲突。",
+                        target=des,
+                        suggestion=f"在嘉立创EDA PCB 中核对并重新标注重复位号 {des}。",
+                        evidence={"count": count, "domain": "pcb"},
+                    )
+                )
 
-    # JLC-ERC-002: Single-pin (floating) nets
+    # JLC-ERC-002: Floating single-pin nets (deduplicated by (designator, pin))
     for net_name, conns in sorted(project.nets.items()):
-        if net_name.upper().startswith(("NC", "NO_CONNECT")):
+        if not conns or net_name.upper().startswith(("NC", "NO_CONNECT")):
             continue
-        if len(conns) == 1:
-            only = conns[0]
+        unique_pins = sorted({(c.designator, c.pin) for c in conns if c.designator})
+        if len(unique_pins) == 1:
+            des, pin = unique_pins[0]
+            if _is_testpoint_designator(des):
+                continue
             findings.append(
                 Finding(
                     rule_id="JLC-ERC-002",
                     severity="critical",
                     category="ERC",
                     title="疑似悬空单节点网络",
-                    message=f"网络 `{net_name}` 仅连接到 {only.designator}.{only.pin or '?'}，可能存在漏连或网络标签拼写错误。",
+                    message=f"网络 `{net_name}` 仅连接到 {des}.{pin or '?'}，可能存在漏连或网络标签拼写错误。",
                     target=f"NET:{net_name}",
                     suggestion=f"检查 `{net_name}` 的拼写与原理图连线；若确为悬空引脚请放置 NC 标识。",
-                    evidence={"designator": only.designator, "pin": only.pin, "sheet": only.sheet},
+                    evidence={"designator": des, "pin": pin, "sheet": conns[0].sheet},
                 )
             )
 
-    # JLC-ERC-003: Unplaced components on PCB
+    # JLC-ERC-003: Unplaced components on PCB (real Sch <-> PCB reconciliation)
     for des in project.unplaced_components:
         findings.append(
             Finding(
@@ -128,55 +200,64 @@ def run_audit(project: ProjectData, strict: bool = False) -> AuditResult:
                 message=f"原理图器件 {des} 尚未同步/布局到 PCB 中，直接出 Gerber 会缺失焊盘。",
                 target=des,
                 suggestion=f"在嘉立创EDA 中执行“设计 -> 从原理图更新 PCB”，并完成 {des} 的布局布线。",
-                evidence={"pcb_title": project.pcb_title},
+                evidence={"pcb_title": project.pcb_title, "reconciled": project.has_schematic and project.has_pcb},
             )
         )
 
-    # JLC-SIPI-001: Power decoupling capacitor check per active IC
-    caps_by_net: dict[str, list[str]] = {}
+    # JLC-SIPI-001: Real decoupling capacitor check (must bridge power net <-> GND and >= 10nF)
+    comp_nets: dict[str, set[str]] = {}
     for net_name, conns in project.nets.items():
-        if not is_power_net(net_name):
-            continue
         for conn in conns:
-            comp = next((c for c in active_components if c.designator == conn.designator), None)
-            if comp and _is_capacitor(comp):
-                caps_by_net.setdefault(net_name, []).append(comp.designator)
+            comp_nets.setdefault(conn.designator, set()).add(net_name)
+
+    decoupling_caps_by_net: dict[str, list[str]] = {}
+    for comp in active_components:
+        if not _is_capacitor(comp):
+            continue
+        cap_nf = _parse_capacitance_nf(comp.value)
+        if cap_nf is not None and cap_nf < MIN_DECOUPLING_CAP_NF:
+            continue  # Skip small RF/crystal caps like 10pF
+        nets_attached = comp_nets.get(comp.designator, set())
+        if not any(_is_ground_net(n) for n in nets_attached):
+            continue  # Must connect to GND to act as decoupling capacitor
+        for net_name in nets_attached:
+            if is_power_net(net_name):
+                decoupling_caps_by_net.setdefault(net_name, []).append(comp.designator)
 
     for comp in active_components:
         if not _is_ic_component(comp):
             continue
         ic_power_nets = sorted(
-            {
-                net_name
-                for net_name, conns in project.nets.items()
-                if is_power_net(net_name) and any(c.designator == comp.designator for c in conns)
-            }
+            n for n in comp_nets.get(comp.designator, set()) if is_power_net(n)
         )
         for pnet in ic_power_nets:
-            if not caps_by_net.get(pnet):
+            if not decoupling_caps_by_net.get(pnet):
                 findings.append(
                     Finding(
                         rule_id="JLC-SIPI-001",
                         severity="warning",
                         category="SI/PI",
-                        title="IC 电源网络缺少去耦电容",
-                        message=f"芯片 {comp.designator} ({comp.value or 'IC'}) 的供电网络 `{pnet}` 未检测到任何去耦电容，可能引起上电毛刺或复位异常。",
+                        title="IC 电源网络缺少有效去耦电容",
+                        message=(
+                            f"芯片 {comp.designator} ({comp.value or 'IC'}) 的供电网络 `{pnet}` "
+                            "未检测到跨接至 GND 且容值 >= 10nF 的去耦电容，可能引起上电毛刺或复位异常。"
+                        ),
                         target=f"{comp.designator}@{pnet}",
-                        suggestion=f"在 {comp.designator} 的 `{pnet}` 引脚附近就近放置 0.1uF (100nF) 陶瓷去耦电容到 GND。",
-                        evidence={"ic": comp.designator, "power_net": pnet},
+                        suggestion=f"在 {comp.designator} 的 `{pnet}` 引脚附近就近放置 100nF (0.1uF) 陶瓷去耦电容到 GND。",
+                        evidence={"ic": comp.designator, "power_net": pnet, "min_cap_nf": MIN_DECOUPLING_CAP_NF},
                     )
                 )
 
-    # JLC-DFM-001: Minimum track width & JLC-DFM-002: Power track width
+    # JLC-DFM-001: Minimum track width (catches <= 0 too!) & JLC-DFM-002: Power track width
     rules = project.design_rules
     for track in project.tracks:
-        if track.width_mil < rules.min_track_width_mil:
+        if track.width_mil <= 0 or track.width_mil < rules.min_track_width_mil:
             findings.append(
                 Finding(
                     rule_id="JLC-DFM-001",
                     severity="critical",
                     category="DFM",
-                    title="走线线宽低于工艺下限",
+                    title="走线线宽低于工艺下限" if track.width_mil > 0 else "走线线宽异常（<= 0 mil）",
                     message=(
                         f"走线 {track.primitive_id} (网络 `{track.net_name or '无网络'}`) 线宽 {track.width_mil:.2f} mil "
                         f"低于当前规则下限 {rules.min_track_width_mil:.2f} mil。"
@@ -213,15 +294,15 @@ def run_audit(project: ProjectData, strict: bool = False) -> AuditResult:
                 )
             )
 
-    # JLC-DFM-003: Via drill size & JLC-DFM-004: Via annular ring
+    # JLC-DFM-003: Via drill size (catches <= 0 too!) & JLC-DFM-004: Via annular ring
     for via in project.vias:
-        if via.drill_mil < rules.min_via_drill_mil:
+        if via.drill_mil <= 0 or via.drill_mil < rules.min_via_drill_mil:
             findings.append(
                 Finding(
                     rule_id="JLC-DFM-003",
                     severity="critical",
                     category="DFM",
-                    title="过孔孔径低于嘉立创常规工艺",
+                    title="过孔孔径低于嘉立创常规工艺" if via.drill_mil > 0 else "过孔孔径异常（<= 0 mil）",
                     message=(
                         f"过孔 {via.primitive_id} (网络 `{via.net_name or '无网络'}`) 钻孔 {via.drill_mil:.2f} mil "
                         f"小于常规标准 {rules.min_via_drill_mil:.2f} mil (~0.30 mm)，会增加打样成本或制板风险。"
@@ -238,6 +319,7 @@ def run_audit(project: ProjectData, strict: bool = False) -> AuditResult:
             )
         annular_ring = (via.diameter_mil - via.drill_mil) / 2.0
         if annular_ring < rules.min_annular_ring_mil:
+            min_outer = round(max(via.drill_mil, rules.min_via_drill_mil) + 2 * rules.min_annular_ring_mil, 2)
             findings.append(
                 Finding(
                     rule_id="JLC-DFM-004",
@@ -249,32 +331,42 @@ def run_audit(project: ProjectData, strict: bool = False) -> AuditResult:
                         f"小于下限 {rules.min_annular_ring_mil:.2f} mil，钻偏时易破环开路。"
                     ),
                     target=via.primitive_id,
-                    suggestion=f"增大过孔外径至 >= {via.drill_mil + 2 * rules.min_annular_ring_mil:.1f} mil（推荐外径 24 mil / 0.60 mm）。",
+                    suggestion=f"增大过孔外径至 >= {min_outer:.1f} mil（推荐外径 24 mil / 0.60 mm）。",
                     evidence={
                         "net": via.net_name,
+                        "drill_mil": via.drill_mil,
+                        "diameter_mil": via.diameter_mil,
                         "annular_ring_mil": round(annular_ring, 2),
                         "limit_mil": rules.min_annular_ring_mil,
+                        "recommended_diameter_mil": max(min_outer, 24.0),
                     },
                 )
             )
 
-    # JLC-DFM-005: Silkscreen overlapping pads
+    # JLC-DFM-005: Silkscreen overlapping pads (with real geometric overlap evidence)
     if project.silkscreen_on_pad_count > 0:
+        detail = ""
+        if project.silkscreen_overlaps:
+            samples = [f"`{o.text}`↔`{o.pad_id}`" for o in project.silkscreen_overlaps[:5]]
+            detail = "（示例：" + "，".join(samples) + "）"
         findings.append(
             Finding(
                 rule_id="JLC-DFM-005",
                 severity="info",
                 category="DFM",
                 title="丝印上焊盘提示",
-                message=f"检测到 {project.silkscreen_on_pad_count} 处丝印与焊盘重叠，板厂会自动裁切丝印但可能影响位号可读性。",
+                message=f"检测到 {project.silkscreen_on_pad_count} 处丝印与焊盘重叠{detail}，板厂会自动裁切丝印但可能影响位号可读性。",
                 target="SILKSCREEN",
                 suggestion="调整丝印位置，确保位号丝印与焊盘保持 >= 6 mil 安全距离。",
-                evidence={"count": project.silkscreen_on_pad_count},
+                evidence={
+                    "count": project.silkscreen_on_pad_count,
+                    "overlaps": [o.to_dict() for o in project.silkscreen_overlaps[:10]],
+                },
             )
         )
 
-    # JLC-QUA-001: Missing value attribute
-    for comp in active_components:
+    # JLC-QUA-001: Missing value attribute (exclude non-BOM items)
+    for comp in bom_components:
         if not comp.value.strip():
             findings.append(
                 Finding(
@@ -300,14 +392,19 @@ def run_audit(project: ProjectData, strict: bool = False) -> AuditResult:
     metrics = {
         "component_count": len(project.components),
         "active_component_count": len(active_components),
+        "bom_component_count": len(bom_components),
         "net_count": len(project.nets),
         "track_count": len(project.tracks),
         "via_count": len(project.vias),
+        "pad_count": len(project.pads),
+        "silkscreen_overlaps": project.silkscreen_on_pad_count,
+        "format_dialect": project.format_dialect,
+        "ticket_deletions": project.ticket_deletions,
         "lcsc_coverage_pct": round(
-            100.0 * sum(1 for c in active_components if LCSC_PART_RE.match(c.lcsc_part)) / len(active_components),
+            100.0 * sum(1 for c in bom_components if LCSC_PART_RE.match(c.lcsc_part)) / len(bom_components),
             1,
         )
-        if active_components
+        if bom_components
         else 100.0,
         "board_layers": project.design_rules.board_layers,
         "files_parsed": len(project.files_parsed),

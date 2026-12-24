@@ -20,6 +20,10 @@ class Component:
     dnp: bool = False
     pins: list[str] = field(default_factory=list)
     attributes: dict[str, Any] = field(default_factory=dict)
+    instance_id: str = ""
+    source_doc: str = "sch"  # "sch" | "pcb" | "merged"
+    add_into_bom: bool = True
+    convert_to_pcb: bool = True
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -63,6 +67,49 @@ class Via:
 
 
 @dataclass
+class Pad:
+    primitive_id: str
+    net_name: str
+    layer_id: int = 1
+    num: str = ""
+    center_x: float = 0.0
+    center_y: float = 0.0
+    width_mil: float = 0.0
+    height_mil: float = 0.0
+    hole_width_mil: float = 0.0
+    parent_id: str = ""
+    designator: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class SilkscreenItem:
+    primitive_id: str
+    layer_id: int
+    x: float
+    y: float
+    text: str
+    font_size_mil: float = 40.0
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class SilkscreenOverlap:
+    silkscreen_id: str
+    text: str
+    pad_id: str
+    pad_net: str
+    layer_id: int
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
 class DesignRules:
     min_track_width_mil: float = 5.0
     min_power_track_width_mil: float = 12.0
@@ -88,24 +135,40 @@ class ProjectData:
     nets: dict[str, list[NetConnection]] = field(default_factory=dict)
     tracks: list[Track] = field(default_factory=list)
     vias: list[Via] = field(default_factory=list)
+    pads: list[Pad] = field(default_factory=list)
+    silkscreen_items: list[SilkscreenItem] = field(default_factory=list)
+    silkscreen_overlaps: list[SilkscreenOverlap] = field(default_factory=list)
     design_rules: DesignRules = field(default_factory=DesignRules)
     warnings: list[str] = field(default_factory=list)
     files_parsed: list[str] = field(default_factory=list)
     pcb_title: str = ""
     silkscreen_on_pad_count: int = 0
     unplaced_components: list[str] = field(default_factory=list)
+    sch_designators: list[str] = field(default_factory=list)
+    pcb_designators: list[str] = field(default_factory=list)
+    has_schematic: bool = False
+    has_pcb: bool = False
+    format_dialect: str = "v3_log"  # "v3_log" | "v2_array" | "mixed"
+    ticket_deletions: int = 0
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "name": self.name,
             "source_path": self.source_path,
             "source_format": self.source_format,
+            "format_dialect": self.format_dialect,
             "version": self.version,
             "pcb_title": self.pcb_title,
+            "has_schematic": self.has_schematic,
+            "has_pcb": self.has_pcb,
+            "ticket_deletions": self.ticket_deletions,
             "component_count": len(self.components),
             "net_count": len(self.nets),
             "track_count": len(self.tracks),
             "via_count": len(self.vias),
+            "pad_count": len(self.pads),
+            "silkscreen_count": len(self.silkscreen_items),
+            "silkscreen_on_pad_count": self.silkscreen_on_pad_count,
             "design_rules": self.design_rules.to_dict(),
             "files_parsed": self.files_parsed,
             "warnings": self.warnings,
@@ -113,8 +176,12 @@ class ProjectData:
             "nets": {k: [n.to_dict() for n in v] for k, v in self.nets.items()},
             "tracks": [t.to_dict() for t in self.tracks],
             "vias": [v.to_dict() for v in self.vias],
-            "silkscreen_on_pad_count": self.silkscreen_on_pad_count,
-            "unplaced_components": self.unplaced_components,
+            "pads": [p.to_dict() for p in self.pads],
+            "silkscreen_items": [s.to_dict() for s in self.silkscreen_items],
+            "silkscreen_overlaps": [o.to_dict() for o in self.silkscreen_overlaps],
+            "sch_designators": list(self.sch_designators),
+            "pcb_designators": list(self.pcb_designators),
+            "unplaced_components": list(self.unplaced_components),
         }
 
 
@@ -170,6 +237,7 @@ class FixAction:
     verification_basis: str
     easyeda_js: str
     rollback_note: str
+    automatable: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

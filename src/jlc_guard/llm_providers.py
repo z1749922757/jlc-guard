@@ -81,7 +81,7 @@ PROVIDERS: dict[str, ProviderSpec] = {
 
 
 class LLMProviderError(RuntimeError):
-    """Raised when calling an external LLM provider fails."""
+    """Raised when calling or parsing an external LLM provider fails."""
 
 
 def list_providers() -> list[dict[str, Any]]:
@@ -101,29 +101,91 @@ def list_providers() -> list[dict[str, Any]]:
     return result
 
 
-def _http_post_json(url: str, payload: dict[str, Any], headers: dict[str, str], timeout: int = 45) -> dict[str, Any]:
+def _http_post_json(
+    url: str,
+    payload: dict[str, Any],
+    headers: dict[str, str],
+    timeout: int = 45,
+    retries: int = 1,
+) -> dict[str, Any]:
     data = json.dumps(payload).encode("utf-8")
-    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json", **headers}, method="POST")
+    last_err: Exception | None = None
+
+    for attempt in range(retries + 1):
+        req = urllib.request.Request(
+            url,
+            data=data,
+            headers={"Content-Type": "application/json", **headers},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                raw = resp.read().decode("utf-8", errors="replace")
+            parsed = json.loads(raw)
+            if not isinstance(parsed, dict):
+                raise LLMProviderError("模型接口返回了非 JSON 对象响应。")
+            return parsed
+        except urllib.error.HTTPError as exc:
+            body = exc.read().decode("utf-8", errors="replace")
+            last_err = LLMProviderError(f"HTTP {exc.code}: {body[:400]}")
+            if exc.code in {429, 500, 502, 503, 504} and attempt < retries:
+                continue
+            raise last_err from exc
+        except urllib.error.URLError as exc:
+            last_err = LLMProviderError(f"网络连接失败: {exc.reason}")
+            if attempt < retries:
+                continue
+            raise last_err from exc
+        except json.JSONDecodeError as exc:
+            raise LLMProviderError(f"模型响应不是合法 JSON: {exc}") from exc
+
+    raise last_err or LLMProviderError("模型调用失败。")
+
+
+def _extract_content(protocol: str, resp: dict[str, Any]) -> str:
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        body = exc.read().decode("utf-8", errors="replace")
-        raise LLMProviderError(f"HTTP {exc.code}: {body[:400]}") from exc
-    except urllib.error.URLError as exc:
-        raise LLMProviderError(f"网络连接失败: {exc.reason}") from exc
+        if protocol == "openai":
+            choices = resp.get("choices")
+            if not isinstance(choices, list) or not choices:
+                raise LLMProviderError("OpenAI 兼容响应缺少 choices。")
+            content = choices[0]["message"]["content"]
+            if not isinstance(content, str):
+                raise LLMProviderError("OpenAI 兼容响应 message.content 不是字符串。")
+            return content
+
+        if protocol == "anthropic":
+            blocks = resp.get("content")
+            if not isinstance(blocks, list) or not blocks:
+                raise LLMProviderError("Anthropic 响应缺少 content 块。")
+            text = "\n".join(b.get("text", "") for b in blocks if isinstance(b, dict) and b.get("type") == "text")
+            if not text:
+                raise LLMProviderError("Anthropic 响应未包含文本内容。")
+            return text
+
+        if protocol == "gemini":
+            candidates = resp.get("candidates")
+            if not isinstance(candidates, list) or not candidates:
+                raise LLMProviderError("Gemini 响应缺少 candidates（可能被安全策略拦截）。")
+            parts = candidates[0]["content"]["parts"]
+            text = "\n".join(p.get("text", "") for p in parts if isinstance(p, dict) and "text" in p)
+            if not text:
+                raise LLMProviderError("Gemini 响应未包含文本内容。")
+            return text
+    except (KeyError, IndexError, TypeError, ValueError) as exc:
+        raise LLMProviderError(f"解析 {protocol} 响应失败: {exc}") from exc
+
+    raise LLMProviderError(f"未实现的协议类型: {protocol}")
 
 
-def complete_chat(
+def complete_messages(
     provider: str,
-    system_prompt: str,
-    user_prompt: str,
+    messages: list[dict[str, str]],
     model: str | None = None,
     base_url: str | None = None,
     api_key: str | None = None,
     timeout: int = 45,
 ) -> dict[str, Any]:
-    """Send a chat completion request across supported LLM protocols."""
+    """Send a multi-turn message list across supported LLM protocols."""
     key = provider.lower().strip()
     if key not in PROVIDERS:
         supported = ", ".join(PROVIDERS.keys())
@@ -152,14 +214,19 @@ def complete_chat(
         payload = {
             "model": chosen_model,
             "temperature": 0.2,
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ],
+            "messages": messages,
         }
         resp = _http_post_json(url, payload, headers, timeout=timeout)
-        content = resp["choices"][0]["message"]["content"]
-        return {"provider": spec.name, "model": chosen_model, "live_llm": True, "content": content}
+        return {
+            "provider": spec.name,
+            "model": chosen_model,
+            "live_llm": True,
+            "content": _extract_content("openai", resp),
+        }
+
+    system_parts = [m["content"] for m in messages if m.get("role") == "system"]
+    system_prompt = "\n\n".join(system_parts)
+    conv = [m for m in messages if m.get("role") in {"user", "assistant"}]
 
     if spec.protocol == "anthropic":
         headers = {
@@ -170,23 +237,60 @@ def complete_chat(
             "model": chosen_model,
             "max_tokens": 1200,
             "system": system_prompt,
-            "messages": [{"role": "user", "content": user_prompt}],
+            "messages": conv,
         }
         resp = _http_post_json(url, payload, headers, timeout=timeout)
-        blocks = resp.get("content", [])
-        content = "\n".join(b.get("text", "") for b in blocks if b.get("type") == "text")
-        return {"provider": spec.name, "model": chosen_model, "live_llm": True, "content": content}
+        return {
+            "provider": spec.name,
+            "model": chosen_model,
+            "live_llm": True,
+            "content": _extract_content("anthropic", resp),
+        }
 
     if spec.protocol == "gemini":
-        endpoint = f"{url}/{chosen_model}:generateContent?key={resolved_key}"
+        endpoint = f"{url.rstrip('/')}/{chosen_model}:generateContent?key={resolved_key}"
+        gemini_contents = [
+            {
+                "role": "model" if m["role"] == "assistant" else "user",
+                "parts": [{"text": m["content"]}],
+            }
+            for m in conv
+        ]
         payload = {
-            "systemInstruction": {"parts": [{"text": system_prompt}]},
-            "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
+            "contents": gemini_contents,
             "generationConfig": {"temperature": 0.2},
         }
+        if system_prompt:
+            payload["systemInstruction"] = {"parts": [{"text": system_prompt}]}
         resp = _http_post_json(endpoint, payload, {}, timeout=timeout)
-        parts = resp["candidates"][0]["content"]["parts"]
-        content = "\n".join(p.get("text", "") for p in parts if "text" in p)
-        return {"provider": spec.name, "model": chosen_model, "live_llm": True, "content": content}
+        return {
+            "provider": spec.name,
+            "model": chosen_model,
+            "live_llm": True,
+            "content": _extract_content("gemini", resp),
+        }
 
     raise LLMProviderError(f"未实现的协议类型: {spec.protocol}")
+
+
+def complete_chat(
+    provider: str,
+    system_prompt: str,
+    user_prompt: str,
+    model: str | None = None,
+    base_url: str | None = None,
+    api_key: str | None = None,
+    timeout: int = 45,
+) -> dict[str, Any]:
+    """Send a single-turn chat completion request across supported LLM protocols."""
+    return complete_messages(
+        provider=provider,
+        messages=[
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ],
+        model=model,
+        base_url=base_url,
+        api_key=api_key,
+        timeout=timeout,
+    )
