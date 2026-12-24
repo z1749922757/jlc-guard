@@ -55,9 +55,10 @@ jlc-guard doctor
 
 ---
 
-## 5 个可复现测试案例
+## 5 个构造测试案例 + 4 个真实开源工程回归集
 
-所有样例由 [scripts/generate_examples.py](scripts/generate_examples.py) 按官方 V3/V2 格式生成（**注：目前为符合官方规范的构造样例，待补充嘉立创EDA专业版实机导出工程的交叉验证**）：
+- **构造测试案例**：由 [scripts/generate_examples.py](scripts/generate_examples.py) 按官方 V3/V2 格式生成，覆盖缺陷检出、语义 Diff、严格通过、损坏归档与 V2 兼容。
+- **真实开源工程验证**（v0.2 新增）：已在 5 个真实开源工程（含 `.eprj3`、`.epro2`、`.epro`）上实测通过，其中 4 个紧凑工程已纳入 [tests/fixtures/real/](tests/fixtures/real/README.md) 随 CI 自动回归，详细前后对比见 [docs/real-project-audit-notes.md](docs/real-project-audit-notes.md)。
 
 | 案例 | 输入工程 | 运行命令 | 预期结果 |
 | --- | --- | --- | --- |

@@ -1,4 +1,4 @@
 """jlc-guard: AI hardware review, DFM/ERC guard, semantic diff, and MCP agent for JLCEDA Pro."""
 
 __all__ = ["__version__"]
-__version__ = "0.1.0"
+__version__ = "0.2.0"

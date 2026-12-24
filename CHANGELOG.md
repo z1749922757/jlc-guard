@@ -4,7 +4,18 @@
 
 ## [Unreleased]
 
-- 新增迭代路线图 [ROADMAP.md](ROADMAP.md) 与 GitHub Milestones / Issues 规划
+- 准备进入 v0.3 多家大模型统一任务实测
+
+## [0.2.0] - 2026-12-24
+
+- 新增多子文档 V3 解析器 `parse_log_subdocs()`：按 `DOCHEAD` / `DOCTYPE` 拆分内嵌 `SYMBOL` / `FOOTPRINT` / `DEVICE` / `SCH_PAGE` / `PCB` 子文档并支持 `DELETE_DOC`
+- 新增 `DEVICE` `META.attributes` 与 `FOOTPRINT` `META.title` + 局部焊盘坐标变换（支持真实 LCSC 料号、封装名与板级焊盘重建）
+- 新增 `.epro2` 归档格式支持（`project2.json` + 统一日志 `*.epru`）
+- 修复真实 V2 `.epro`（`.esch`/`.epcb`）带 `locked` 标志的数组行解析与 `project.json` 器件/封装库映射
+- 过滤非物理原理图图元（A4 图框 `docType=20`、电源/接地网标 `docType=18`）与仿真目录 (`Simulation*`)，并支持多板分组与多单元符号（如 `LM358.1`/`LM358.2`）
+- 增强 `eda_bridge.find_easyeda_cli()`，通过 Windows 注册表自动探测已安装的嘉立创EDA专业版（实测命中 `D:\ruan\lceda-pro\lceda-pro.exe` v4.1.140）
+- 新增 4 个真实开源工程回归测试集 `tests/fixtures/real/`（共 17 项测试全过）及详细差异分析报告 `docs/real-project-audit-notes.md`
+- 升级 GitHub Actions 至 `actions/checkout@v7`、`actions/setup-python@v7`、`actions/upload-artifact@v7`（Node 24）
 
 ## [0.1.0] - 2026-12-24
 
