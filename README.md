@@ -104,6 +104,10 @@ MCP 配置示例：
 }
 ```
 
+## 迭代路线图
+
+详见 [ROADMAP.md](ROADMAP.md) 与 [GitHub Milestones](https://github.com/z1749922757/jlc-guard/milestones)。
+
 ## 目标验收表
 
 详见 [ACCEPTANCE.md](ACCEPTANCE.md)。
