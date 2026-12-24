@@ -21,7 +21,9 @@ class Component:
     pins: list[str] = field(default_factory=list)
     attributes: dict[str, Any] = field(default_factory=dict)
     instance_id: str = ""
+    part_id: str = ""
     source_doc: str = "sch"  # "sch" | "pcb" | "merged"
+    doc_group: str = ""  # schematic folder or pcb file name for per-board scoping
     add_into_bom: bool = True
     convert_to_pcb: bool = True
 
@@ -146,6 +148,8 @@ class ProjectData:
     unplaced_components: list[str] = field(default_factory=list)
     sch_designators: list[str] = field(default_factory=list)
     pcb_designators: list[str] = field(default_factory=list)
+    sch_designators_by_group: dict[str, list[tuple[str, str]]] = field(default_factory=dict)
+    pcb_designators_by_group: dict[str, list[str]] = field(default_factory=dict)
     has_schematic: bool = False
     has_pcb: bool = False
     format_dialect: str = "v3_log"  # "v3_log" | "v2_array" | "mixed"

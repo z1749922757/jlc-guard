@@ -18,8 +18,51 @@ DEFAULT_CANDIDATES = [
 ]
 
 
+def _find_via_windows_registry() -> str | None:
+    if os.name != "nt":
+        return None
+    try:
+        import winreg  # type: ignore[import-not-found]
+    except ImportError:
+        return None
+
+    roots = [
+        (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
+        (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"),
+        (winreg.HKEY_CURRENT_USER, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
+    ]
+    for hive, subkey in roots:
+        try:
+            with winreg.OpenKey(hive, subkey) as key:
+                count = winreg.QueryInfoKey(key)[0]
+                for i in range(count):
+                    try:
+                        name = winreg.EnumKey(key, i)
+                        with winreg.OpenKey(key, name) as item:
+                            display_name = ""
+                            install_loc = ""
+                            try:
+                                display_name = str(winreg.QueryValueEx(item, "DisplayName")[0])
+                            except OSError:
+                                pass
+                            try:
+                                install_loc = str(winreg.QueryValueEx(item, "InstallLocation")[0])
+                            except OSError:
+                                pass
+                            if install_loc and any(k in display_name.lower() for k in ("lceda", "easyeda", "嘉立创eda")):
+                                for exe in ("lceda-pro.exe", "easyeda-pro.exe"):
+                                    cand = Path(install_loc) / exe
+                                    if cand.exists():
+                                        return str(cand)
+                    except OSError:
+                        continue
+        except OSError:
+            continue
+    return None
+
+
 def find_easyeda_cli() -> str | None:
-    """Locate the EasyEDA Pro CLI binary via env var, PATH, or standard install paths."""
+    """Locate the EasyEDA Pro CLI binary via env var, PATH, Windows Registry, or standard install paths."""
     env_path = os.environ.get("EASYEDA_PRO_CLI")
     if env_path and Path(env_path).exists():
         return env_path
@@ -28,6 +71,10 @@ def find_easyeda_cli() -> str | None:
         found = shutil.which(binary)
         if found:
             return found
+
+    reg_found = _find_via_windows_registry()
+    if reg_found:
+        return reg_found
 
     for candidate in DEFAULT_CANDIDATES:
         if Path(candidate).exists():

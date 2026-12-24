@@ -23,6 +23,30 @@ SEVERITY_PENALTY = {
     "info": 1,
 }
 
+# Cap per-rule penalty so a single noisy rule (e.g. 100 short 10mil power stubs) doesn't zero out an otherwise healthy board
+RULE_PENALTY_CAP = {
+    "critical": 45,
+    "warning": 20,
+    "info": 5,
+}
+
+MULTI_UNIT_PART_RE = re.compile(r"^(.+)\.(\d+)$")
+
+
+def _is_valid_multi_unit_set(part_ids: list[str]) -> bool:
+    """Return True only when all instances are distinct numbered sub-units of the same symbol (e.g. `LM358.1`, `LM358.2`)."""
+    if len(part_ids) <= 1 or not all(part_ids):
+        return False
+    bases: set[str] = set()
+    units: set[str] = set()
+    for pid in part_ids:
+        m = MULTI_UNIT_PART_RE.match(pid.strip())
+        if not m:
+            return False
+        bases.add(m.group(1))
+        units.add(m.group(2))
+    return len(bases) == 1 and len(units) == len(part_ids)
+
 
 def _is_non_bom_component(comp: Component) -> bool:
     if not comp.add_into_bom:
@@ -131,9 +155,34 @@ def run_audit(project: ProjectData, strict: bool = False) -> AuditResult:
                 )
             )
 
-    # JLC-ERC-001: Duplicate designators counted separately per domain (sch / pcb)
+    # JLC-ERC-001: Duplicate designators counted separately per schematic/PCB board group
+    # Multi-unit symbols (same designator, DIFFERENT non-empty part_id within same group) are valid.
     dup_reported: set[str] = set()
-    if project.sch_designators:
+    if project.sch_designators_by_group:
+        for grp, items in sorted(project.sch_designators_by_group.items()):
+            by_des: dict[str, list[str]] = {}
+            for des, pid in items:
+                by_des.setdefault(des, []).append(pid)
+            for des, pids in sorted(by_des.items()):
+                if len(pids) <= 1:
+                    continue
+                # Valid multi-unit symbol sub-parts (e.g. LM358.1 + LM358.2) share base name and distinct unit numbers
+                if _is_valid_multi_unit_set(pids):
+                    continue
+                dup_reported.add(des)
+                findings.append(
+                    Finding(
+                        rule_id="JLC-ERC-001",
+                        severity="critical",
+                        category="ERC",
+                        title="原理图位号重复",
+                        message=f"位号 {des} 在原理图 `{grp}` 中出现了 {len(pids)} 次，会导致网表冲突与贴片错误。",
+                        target=des,
+                        suggestion=f"使用嘉立创EDA 重新标注位号功能，确保 {des} 在同一原理图内唯一。",
+                        evidence={"count": len(pids), "domain": "sch", "group": grp},
+                    )
+                )
+    elif project.sch_designators:
         sch_counts = Counter(project.sch_designators)
         for des, count in sorted(sch_counts.items()):
             if count > 1:
@@ -150,7 +199,25 @@ def run_audit(project: ProjectData, strict: bool = False) -> AuditResult:
                         evidence={"count": count, "domain": "sch"},
                     )
                 )
-    if project.pcb_designators:
+    if project.pcb_designators_by_group:
+        for grp, des_list in sorted(project.pcb_designators_by_group.items()):
+            pcb_counts = Counter(des_list)
+            for des, count in sorted(pcb_counts.items()):
+                if count > 1 and des not in dup_reported:
+                    dup_reported.add(des)
+                    findings.append(
+                        Finding(
+                            rule_id="JLC-ERC-001",
+                            severity="critical",
+                            category="ERC",
+                            title="PCB 位号重复",
+                            message=f"位号 {des} 在 PCB `{grp}` 中出现了 {count} 次，会导致贴片坐标与焊盘归属冲突。",
+                            target=des,
+                            suggestion=f"在嘉立创EDA PCB 中核对并重新标注重复位号 {des}。",
+                            evidence={"count": count, "domain": "pcb", "group": grp},
+                        )
+                    )
+    elif project.pcb_designators:
         pcb_counts = Counter(project.pcb_designators)
         for des, count in sorted(pcb_counts.items()):
             if count > 1 and des not in dup_reported:
@@ -385,7 +452,12 @@ def run_audit(project: ProjectData, strict: bool = False) -> AuditResult:
     for f in findings:
         summary[f.severity] = summary.get(f.severity, 0) + 1
 
-    penalty = sum(SEVERITY_PENALTY.get(f.severity, 1) for f in findings)
+    penalty_by_rule: dict[str, int] = {}
+    for f in findings:
+        step = SEVERITY_PENALTY.get(f.severity, 1)
+        cap = RULE_PENALTY_CAP.get(f.severity, 10)
+        penalty_by_rule[f.rule_id] = min(cap, penalty_by_rule.get(f.rule_id, 0) + step)
+    penalty = sum(penalty_by_rule.values())
     score = max(0, 100 - penalty)
     passed = summary["critical"] == 0 and (summary["warning"] == 0 if strict else True)
 

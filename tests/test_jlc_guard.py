@@ -343,6 +343,60 @@ class TestJlcGuard(unittest.TestCase):
         self.assertEqual(len(records), 1)
         self.assertEqual(records[0][0]["type"], "COMPONENT")
 
+    def test_real_fixture_eprj3_example(self) -> None:
+        fixture = ROOT / "tests" / "fixtures" / "real" / "eprj3-example"
+        project = load_project(fixture)
+        audit = run_audit(project)
+        self.assertEqual(project.source_format, "eprj3")
+        self.assertEqual(project.format_dialect, "v3_log")
+        self.assertEqual(len(project.components), 12)
+        self.assertEqual(audit.metrics["lcsc_coverage_pct"], 100.0)
+        self.assertTrue(audit.passed)
+        self.assertGreaterEqual(audit.score, 95)
+        # Simulation sheets must be skipped with warning, not mixed into components
+        self.assertTrue(any("仿真" in w for w in project.warnings))
+        # PAD_NET must resolve PCB instance IDs to real designators like C1 / L1
+        all_net_des = {c.designator for conns in project.nets.values() for c in conns}
+        self.assertIn("C1", all_net_des)
+        self.assertIn("L1", all_net_des)
+
+    def test_real_fixture_led_board(self) -> None:
+        fixture = ROOT / "tests" / "fixtures" / "real" / "LED-Board"
+        project = load_project(fixture)
+        audit = run_audit(project, strict=True)
+        self.assertEqual(len(project.components), 15)
+        self.assertEqual(len(project.tracks), 41)
+        self.assertEqual(len(project.vias), 4)
+        self.assertEqual(audit.score, 100)
+        self.assertTrue(audit.passed)
+
+    def test_real_fixture_esphome_epro2(self) -> None:
+        fixture = ROOT / "tests" / "fixtures" / "real" / "esphome_weather.epro2"
+        project = load_project(fixture)
+        audit = run_audit(project)
+        self.assertEqual(project.source_format, "epro2")
+        self.assertEqual(len(project.components), 51)
+        self.assertEqual(len(project.tracks), 217)
+        self.assertEqual(len(project.vias), 40)
+        self.assertEqual(audit.metrics["lcsc_coverage_pct"], 100.0)
+        self.assertEqual(audit.summary["critical"], 0)
+        self.assertTrue(audit.passed)
+        self.assertGreaterEqual(audit.score, 70)
+
+    def test_real_fixture_daaga_v2_epro(self) -> None:
+        fixture = ROOT / "tests" / "fixtures" / "real" / "Daaga1.3V.epro"
+        project = load_project(fixture)
+        audit = run_audit(project)
+        self.assertEqual(project.source_format, "epro")
+        self.assertEqual(project.format_dialect, "v2_array")
+        self.assertEqual(len(project.components), 45)
+        self.assertEqual(len(project.tracks), 657)
+        self.assertEqual(len(project.vias), 411)
+        # Zero false-positive track/via DFM errors on valid real V2 geometry
+        dfm_rules = {f.rule_id for f in audit.findings if f.category == "DFM"}
+        self.assertEqual(dfm_rules, set())
+        self.assertGreaterEqual(audit.metrics["lcsc_coverage_pct"], 80.0)
+
 
 if __name__ == "__main__":
     unittest.main()
