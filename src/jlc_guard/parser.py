@@ -1482,7 +1482,12 @@ def _load_eprj3_dir(path: Path) -> ProjectData:
         project.files_parsed.append(eprj_files[0].name)
 
     design_files = sorted(
-        p for p in path.rglob("*") if p.is_file() and p.name.lower().endswith(DESIGN_FILE_EXTS)
+        p
+        for p in path.rglob("*")
+        if p.is_file()
+        and p.name.lower().endswith(DESIGN_FILE_EXTS)
+        and ".jlc-guard-snapshots" not in p.relative_to(path).parts
+        and ".git" not in p.relative_to(path).parts
     )
     if not design_files and not eprj_files:
         raise ProjectParseError(
