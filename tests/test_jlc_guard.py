@@ -20,10 +20,10 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from jlc_guard.agent import run_agent_review
+from jlc_guard.agent import _extract_json_object_with_meta, run_agent_review
 from jlc_guard.diff_engine import diff_projects, render_diff_markdown
 from jlc_guard.fix_planner import apply_fix_plan, generate_fix_plan, render_apply_report_markdown
-from jlc_guard.llm_providers import LLMProviderError, complete_chat
+from jlc_guard.llm_providers import LLMProviderError, _normalize_openai_url, complete_chat, complete_messages
 from jlc_guard.mcp_server import handle_request
 from jlc_guard.models import AuditResult, Finding
 from jlc_guard.parser import ProjectParseError, load_project, parse_log_lines, parse_log_records
@@ -648,6 +648,146 @@ class TestJlcGuard(unittest.TestCase):
             snaps = json.loads(rb_list["result"]["content"][0]["text"])
             self.assertEqual(len(snaps), 1)
             self.assertEqual(snaps[0]["snapshot_id"], meta["snapshot_id"])
+
+    def test_llm_url_normalization_and_temperature_422_retry(self) -> None:
+        self.assertEqual(
+            _normalize_openai_url("https://maas-api.antdigital.com/v1"),
+            "https://maas-api.antdigital.com/v1/chat/completions",
+        )
+        self.assertEqual(
+            _normalize_openai_url("https://api.deepseek.com/v1/chat/completions"),
+            "https://api.deepseek.com/v1/chat/completions",
+        )
+
+        seen_requests: list[tuple[str, dict[str, Any]]] = []
+
+        class _TempStrictHandler(BaseHTTPRequestHandler):
+            def do_POST(self) -> None:  # noqa: N802
+                length = int(self.headers.get("Content-Length", "0"))
+                req_body = json.loads(self.rfile.read(length).decode("utf-8"))
+                seen_requests.append((self.path, req_body))
+                if req_body.get("temperature") != 1:
+                    err = {"error": {"message": "invalid temperature: only 1 is allowed for this model"}}
+                    payload = json.dumps(err).encode("utf-8")
+                    self.send_response(422)
+                else:
+                    ok = {
+                        "choices": [{"message": {"content": "kimi-ok", "reasoning_content": "thought"}}],
+                        "usage": {
+                            "prompt_tokens": 10,
+                            "completion_tokens": 25,
+                            "total_tokens": 35,
+                            "completion_tokens_details": {"reasoning_tokens": 20},
+                        },
+                    }
+                    payload = json.dumps(ok).encode("utf-8")
+                    self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+
+            def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+                return
+
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), _TempStrictHandler)
+        port = srv.server_address[1]
+        thread = threading.Thread(target=srv.serve_forever, daemon=True)
+        thread.start()
+        try:
+            res = complete_messages(
+                "kimi",
+                [{"role": "user", "content": "ping"}],
+                model="kimi-k3.1-pro",
+                base_url=f"http://127.0.0.1:{port}/v1",
+                api_key="dummy-key",
+            )
+            self.assertEqual(res["content"], "kimi-ok")
+            self.assertTrue(res["temperature_adjusted"])
+            self.assertEqual(res["usage"]["reasoning_tokens"], 20)
+            self.assertEqual(len(seen_requests), 2)
+            self.assertEqual(seen_requests[0][0], "/v1/chat/completions")
+            self.assertEqual(seen_requests[1][1]["temperature"], 1)
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    def test_agent_hardened_json_parser_multivendor_quirks(self) -> None:
+        # 1. Reasoning tag + prose + fenced JSON with raw newline
+        raw1 = '<think>check line width</think>\n好的，这是结论：\n```json\n{"action": "final", "analysis_markdown": "第一行\n第二行"}\n```'
+        obj1, rep1 = _extract_json_object_with_meta(raw1)
+        self.assertIsNotNone(obj1)
+        self.assertTrue(rep1)
+        self.assertEqual(obj1["action"], "final")
+        self.assertIn("第二行", obj1["analysis_markdown"])
+
+        # 2. Missing single trailing `}` (observed on ling-3.2-air T2)
+        raw2 = '{"action": "tool", "thought": "check net", "tool": "inspect_net", "args": {"net_name": "5V"}'
+        obj2, rep2 = _extract_json_object_with_meta(raw2)
+        self.assertIsNotNone(obj2)
+        self.assertTrue(rep2)
+        self.assertEqual(obj2["action"], "tool")
+        self.assertEqual(obj2["tool"], "inspect_net")
+        self.assertEqual(obj2["args"], {"net_name": "5V"})
+
+        # 3. Field aliases (`call_tool` + `arguments` as JSON string)
+        raw3 = '调用工具：{"action": "call_tool", "tool": "inspect_component", "arguments": "{\\"designator\\": \\"U1\\"}"}'
+        obj3, rep3 = _extract_json_object_with_meta(raw3)
+        self.assertIsNotNone(obj3)
+        self.assertTrue(rep3)
+        self.assertEqual(obj3["action"], "tool")
+        self.assertEqual(obj3["args"], {"designator": "U1"})
+
+    def test_agent_max_steps_runs_final_synthesis_turn(self) -> None:
+        turns = [
+            '{"action": "tool", "thought": "step1", "tool": "audit_project", "args": {}}',
+            '{"action": "tool", "thought": "step2", "tool": "build_fix_plan", "args": {}}',
+            '{"action": "final", "thought": "synth", "analysis_markdown": "synthesized-live-report"}',
+        ]
+        idx = {"n": 0}
+
+        class _SeqHandler(BaseHTTPRequestHandler):
+            def do_POST(self) -> None:  # noqa: N802
+                length = int(self.headers.get("Content-Length", "0"))
+                _ = self.rfile.read(length)
+                text = turns[min(idx["n"], len(turns) - 1)]
+                idx["n"] += 1
+                payload = json.dumps(
+                    {
+                        "choices": [{"message": {"content": text}}],
+                        "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15},
+                    }
+                ).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+
+            def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+                return
+
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), _SeqHandler)
+        port = srv.server_address[1]
+        thread = threading.Thread(target=srv.serve_forever, daemon=True)
+        thread.start()
+        try:
+            review = run_agent_review(
+                str(ROOT / "examples" / "case3_sensor_clean"),
+                provider="openai_compat",
+                model="test-model",
+                max_steps=2,
+                fallback_offline=False,
+                base_url=f"http://127.0.0.1:{port}/v1",
+                api_key="dummy-key",
+            )
+            self.assertEqual(review["llm"]["mode"], "live_llm")
+            self.assertEqual(review["llm"]["calls"], 3)
+            self.assertEqual(review["analysis_markdown"], "synthesized-live-report")
+            self.assertEqual(review["llm"]["usage"]["total_tokens"], 45)
+        finally:
+            srv.shutdown()
+            srv.server_close()
 
 
 if __name__ == "__main__":

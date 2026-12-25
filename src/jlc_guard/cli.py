@@ -137,11 +137,25 @@ def build_parser() -> argparse.ArgumentParser:
     p_agent.add_argument("--baseline", help="可选：基线工程路径，Agent 会自动执行语义 Diff")
     p_agent.add_argument(
         "--provider",
-        choices=["mock", "deepseek", "qwen", "openai", "claude", "gemini", "ollama"],
+        choices=[
+            "mock",
+            "deepseek",
+            "qwen",
+            "glm",
+            "kimi",
+            "minimax",
+            "ling",
+            "openai",
+            "openai_compat",
+            "claude",
+            "gemini",
+            "ollama",
+        ],
         default="mock",
         help="大模型提供商（默认 mock 离线确定性推理）",
     )
     p_agent.add_argument("--model", help="可选：覆盖默认模型名")
+    p_agent.add_argument("--base-url", help="可选：覆盖 OpenAI 兼容网关地址（如 https://host/v1）")
     p_agent.add_argument("--strict", action="store_true", help="严格模式")
     p_agent.add_argument("--format", choices=["json", "md", "html"], default="md", help="输出格式")
     p_agent.add_argument("--output", help="输出文件路径")
@@ -255,6 +269,7 @@ def main(argv: list[str] | None = None) -> int:
                 model=args.model,
                 strict=args.strict,
                 baseline_path=args.baseline,
+                base_url=args.base_url,
             )
             audit_obj = review.pop("audit_result")
             if args.format == "json":
