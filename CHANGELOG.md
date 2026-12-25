@@ -4,7 +4,17 @@
 
 ## [Unreleased]
 
-- 准备进入 v0.3 多家大模型统一任务实测（`scripts/eval_models.py` 与 `docs/model-compat.md`）
+- 准备进入 v0.5 规则扩展与可配置工艺档位（`jlc-guard.toml`）
+
+## [0.4.1] - 2026-12-25
+
+> 完成路线图 `v0.3` 里程碑（Issues `#5`、`#6`、`#7`）：6 家大模型厂商统一任务真机实测与兼容加固。
+
+- 新增统一多模型并发评测脚本 [scripts/eval_models.py](scripts/eval_models.py)：在同一组工程与同一任务（`T1_esp32_defects`、`T2_buck_v1_v2_diff`）下批量评测多厂商模型，自动量化证据对齐分、工具调用轨迹、规则/料号幻觉、耗时、思考 Token 与成本
+- 实测通过 **6 家不同大模型厂商**（DeepSeek `deepseek-v4.1-flash-1214`、通义千问 `qwen4-max`、智谱 `glm-5.4`、月之暗面 `kimi-k3.1-pro`、MiniMax `minimax-m4`、蚂蚁百灵 `ling-3.2-air`）+ 离线 Mock 基线，第二轮 **14/14 全部通过、0 幻觉规则、0 编造 LCSC 料号**，产出 [docs/model-compat.md](docs/model-compat.md) 与结构化日志 [docs/eval_logs/v0.3_multi_model_eval.json](docs/eval_logs/v0.3_multi_model_eval.json)
+- 加固 `llm_providers.py`：新增 `glm`、`kimi`、`minimax`、`ling`、`openai_compat` 提供商与 `--base-url` 支持；实现 `/v1` 端点自动补全、`HTTP 400/422` 温度限制自动适配重试（实测救回 Kimi `only 1 is allowed`）以及 Token/思考 Token/耗时/费用遥测采集
+- 加固 `agent.py`：新增 `<think>` 思考标签剥离、JSON 字符串原始换行转义、尾逗号与缺尾 `}` 自动修复（实测救回 Ling 与 GLM）、字段别名归一化、防重复工具调用及步数上限强制汇总轮次
+- 新增 3 项 v0.3 跨厂商兼容单元测试（总计 25 项测试全过）
 
 ## [0.4.0] - 2026-12-25
 

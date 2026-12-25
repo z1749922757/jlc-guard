@@ -1,0 +1,1602 @@
+{
+  "generated_at": "2026-12-25T04:55:58.779139+00:00",
+  "base_url": "https://maas-api.antdigital.com/v1",
+  "tasks": [
+    {
+      "id": "T1_esp32_defects",
+      "title": "ESP32 缺陷工程全量审查（12条规则 / 含重复位号、未放置器件与DFM红线）",
+      "project": "examples/case1_esp32_iot_defects",
+      "baseline": null,
+      "max_steps": 5
+    },
+    {
+      "id": "T2_buck_v1_v2_diff",
+      "title": "DC-DC 电源板 V1→V2 语义级变更回归审查",
+      "project": "examples/case2_power_buck_v2",
+      "baseline": "examples/case2_power_buck_v1",
+      "max_steps": 5
+    }
+  ],
+  "models": [
+    {
+      "vendor": "DeepSeek",
+      "provider": "deepseek",
+      "model": "deepseek-v4.1-flash-1214"
+    },
+    {
+      "vendor": "通义千问 Qwen",
+      "provider": "qwen",
+      "model": "qwen4-max"
+    },
+    {
+      "vendor": "智谱 GLM",
+      "provider": "glm",
+      "model": "glm-5.4"
+    },
+    {
+      "vendor": "月之暗面 Kimi",
+      "provider": "kimi",
+      "model": "kimi-k3.1-pro"
+    },
+    {
+      "vendor": "MiniMax",
+      "provider": "minimax",
+      "model": "minimax-m4"
+    },
+    {
+      "vendor": "蚂蚁百灵 Ling",
+      "provider": "ling",
+      "model": "ling-3.2-air"
+    },
+    {
+      "vendor": "离线确定性基线 (Mock)",
+      "provider": "mock",
+      "model": "deterministic-offline-v1"
+    }
+  ],
+  "ground_truth": {
+    "T1_esp32_defects": {
+      "score": 0,
+      "valid_rules": [
+        "JLC-BOM-001",
+        "JLC-BOM-002",
+        "JLC-BOM-003",
+        "JLC-DFM-001",
+        "JLC-DFM-002",
+        "JLC-DFM-003",
+        "JLC-DFM-004",
+        "JLC-DFM-005",
+        "JLC-ERC-001",
+        "JLC-ERC-002",
+        "JLC-ERC-003",
+        "JLC-QUA-001",
+        "JLC-SIPI-001"
+      ],
+      "valid_targets": [
+        "I2C_SDA_TYPO",
+        "J1",
+        "LED1",
+        "NET:I2C_SDA_TYPO",
+        "R1",
+        "R2",
+        "SILKSCREEN",
+        "U1@3V3",
+        "U2",
+        "U2@3V3",
+        "t_pwr_thin",
+        "t_sig_thin",
+        "v_ring",
+        "v_small"
+      ],
+      "valid_designators": [
+        "C1",
+        "C2",
+        "H1",
+        "J1",
+        "LED1",
+        "R1",
+        "R2",
+        "TP1",
+        "U1",
+        "U2"
+      ],
+      "valid_nets": [
+        "3V3",
+        "5V",
+        "GND",
+        "GPIO4",
+        "I2C_SDA_TYPO"
+      ],
+      "valid_lcsc": [
+        "BAD_CODE",
+        "C1546",
+        "C15850",
+        "C25804",
+        "C2765186",
+        "C2913202",
+        "C72043"
+      ],
+      "diff_targets": []
+    },
+    "T2_buck_v1_v2_diff": {
+      "score": 100,
+      "valid_rules": [],
+      "valid_targets": [],
+      "valid_designators": [
+        "C1",
+        "C2",
+        "D1",
+        "L1",
+        "R1",
+        "U1"
+      ],
+      "valid_nets": [
+        "5V",
+        "GND",
+        "PG",
+        "VIN"
+      ],
+      "valid_lcsc": [
+        "C12891",
+        "C14663",
+        "C169395",
+        "C25804",
+        "C408412",
+        "C8678",
+        "C9865"
+      ],
+      "diff_targets": [
+        "C2",
+        "D1",
+        "L1",
+        "PG",
+        "R1"
+      ]
+    }
+  },
+  "results": [
+    {
+      "vendor": "DeepSeek",
+      "provider": "deepseek",
+      "model": "deepseek-v4.1-flash-1214",
+      "task_id": "T1_esp32_defects",
+      "task_title": "ESP32 缺陷工程全量审查（12条规则 / 含重复位号、未放置器件与DFM红线）",
+      "status": "ok",
+      "wall_ms": 47496,
+      "metrics": {
+        "passed": true,
+        "grounding_score": 100,
+        "mode": "live_llm",
+        "tools_called": [
+          "audit_project",
+          "inspect_component",
+          "inspect_component",
+          "inspect_net",
+          "inspect_net"
+        ],
+        "unique_tools": [
+          "audit_project",
+          "inspect_component",
+          "inspect_net"
+        ],
+        "tool_call_count": 5,
+        "used_audit_project": true,
+        "used_diff_with_baseline": null,
+        "cited_valid_rules": [
+          "JLC-BOM-001",
+          "JLC-BOM-002",
+          "JLC-BOM-003",
+          "JLC-DFM-001",
+          "JLC-DFM-002",
+          "JLC-DFM-003",
+          "JLC-DFM-004",
+          "JLC-ERC-001",
+          "JLC-ERC-002",
+          "JLC-ERC-003",
+          "JLC-SIPI-001"
+        ],
+        "hallucinated_rules": [],
+        "cited_targets_count": 12,
+        "cited_targets_sample": [
+          "C2",
+          "I2C_SDA_TYPO",
+          "LED1",
+          "NET:I2C_SDA_TYPO",
+          "R1",
+          "R2",
+          "U1",
+          "U2",
+          "t_pwr_thin",
+          "t_sig_thin"
+        ],
+        "unverified_lcsc_mentioned": [],
+        "analysis_chars": 2569,
+        "calls": 6,
+        "latency_ms": 47422,
+        "usage": {
+          "prompt_tokens": 17755,
+          "completion_tokens": 3077,
+          "reasoning_tokens": 1194,
+          "total_tokens": 20832
+        },
+        "json_repairs": 0,
+        "temperature_adjusted": false,
+        "fallback_reason": null
+      },
+      "agent_trace": [
+        {
+          "step": 1,
+          "thought": "先调用 audit_project 获取工程健康分与全部规则告警",
+          "tool": "audit_project",
+          "args": {},
+          "observation_summary": "{\"project_name\": \"ESP32_IoT_Defects\", \"score\": 0, \"passed\": false, \"summary\": {\"critical\": 7, \"warning\": 5, \"info\": 2}, \"metrics\": {\"component_count\": 11, \"active_component_count\": 11, \"bom_component_count\": 9, \"net_c..."
+        },
+        {
+          "step": 2,
+          "thought": "针对重复位号 R1 与核心芯片 U1，核查属性与网络引脚",
+          "tool": "inspect_component",
+          "args": {
+            "designator": "R1"
+          },
+          "observation_summary": "{\"designator\": \"R1\", \"instances\": [{\"designator\": \"R1\", \"value\": \"10k\", \"footprint\": \"R0603\", \"lcsc_part\": \"C25804\", \"manufacturer_part\": \"\", \"category\": \"\", \"sheet\": \"sch/Main/Sheet1.esch2\", \"x\": 500.0, \"y\": 100.0, \"..."
+        },
+        {
+          "step": 3,
+          "thought": "核查核心芯片 U1 的供电与 I2C_SDA_TYPO 网络连接情况",
+          "tool": "inspect_component",
+          "args": {
+            "designator": "U1"
+          },
+          "observation_summary": "{\"designator\": \"U1\", \"instances\": [{\"designator\": \"U1\", \"value\": \"ESP32-S3-WROOM-1\", \"footprint\": \"ESP32-S3-WROOM-1\", \"lcsc_part\": \"C2913202\", \"manufacturer_part\": \"\", \"category\": \"mcu\", \"sheet\": \"sch/Main/Sheet1.esch..."
+        },
+        {
+          "step": 4,
+          "thought": "核查疑似悬空网络 I2C_SDA_TYPO 的真实连接与走线",
+          "tool": "inspect_net",
+          "args": {
+            "net_name": "I2C_SDA_TYPO"
+          },
+          "observation_summary": "{\"net_name\": \"I2C_SDA_TYPO\", \"connections\": [{\"net_name\": \"I2C_SDA_TYPO\", \"designator\": \"U1\", \"pin\": \"8\", \"sheet\": \"pcb\"}], \"tracks\": [], \"vias\": []}"
+        },
+        {
+          "step": 5,
+          "thought": "核查 3V3 电源网络引脚、去耦与走线/过孔情况",
+          "tool": "inspect_net",
+          "args": {
+            "net_name": "3V3"
+          },
+          "observation_summary": "{\"net_name\": \"3V3\", \"connections\": [{\"net_name\": \"3V3\", \"designator\": \"U1\", \"pin\": \"2\", \"sheet\": \"pcb\"}, {\"net_name\": \"3V3\", \"designator\": \"U2\", \"pin\": \"2\", \"sheet\": \"pcb\"}, {\"net_name\": \"3V3\", \"designator\": \"C2\", \"pi..."
+        },
+        {
+          "step": 6,
+          "thought": "工具步数达上限，执行最终证据汇总",
+          "tool": "final",
+          "args": {},
+          "observation_summary": "完成最终汇总"
+        }
+      ],
+      "analysis_excerpt": "# ESP32_IoT_Defects 硬件设计与可制造性审查报告\n\n## 一、总体风险结论\n\n**结论：不可投产（阻塞级）。** 工程健康分 **0 分**，`passed=false`；共 **7 项 critical、5 项 warning、2 项 info**。当前状态下直接导出 Gerber / BOM 会导致**缺焊盘、贴片错料、过孔破环开路、电源欠去耦**等多重失效风险。\n\n工程规模基线（来自 audit 指标）：器件 11 个（BOM 器件 9 个）、网络 5 个、走线 3 条、过孔 2 个、焊盘 12 个、板层 2 层、解析文件 3 个；**LCSC 料号覆盖率仅 77.8%**，另有 `silkscreen_overlaps=2`、`ticket_deletions=1` 两项 info 级指标需人工确认。本工程 `has_baseline=false`，无基线可比对，以下结论均基于当前快照。\n\n## 二、阻塞项（critical）证据\n\n| 规则编号 | 位号/图元 | 证据要点 |\n|---|---|---|\n| JLC-BOM-003 | **R2** (4.7k) | 未绑定封装，无法更新到 PCB（sheet: sch/Main/Sheet1.esch2） |\n| JLC-ERC-001 | **R1** | 在原理图 Main 出现 2 次；实测两个"
+    },
+    {
+      "vendor": "DeepSeek",
+      "provider": "deepseek",
+      "model": "deepseek-v4.1-flash-1214",
+      "task_id": "T2_buck_v1_v2_diff",
+      "task_title": "DC-DC 电源板 V1→V2 语义级变更回归审查",
+      "status": "ok",
+      "wall_ms": 48657,
+      "metrics": {
+        "passed": true,
+        "grounding_score": 100,
+        "mode": "live_llm",
+        "tools_called": [
+          "audit_project",
+          "diff_with_baseline",
+          "inspect_net",
+          "inspect_component",
+          "inspect_component"
+        ],
+        "unique_tools": [
+          "audit_project",
+          "diff_with_baseline",
+          "inspect_component",
+          "inspect_net"
+        ],
+        "tool_call_count": 5,
+        "used_audit_project": true,
+        "used_diff_with_baseline": true,
+        "cited_valid_rules": [],
+        "hallucinated_rules": [],
+        "cited_targets_count": 6,
+        "cited_targets_sample": [
+          "C2",
+          "D1",
+          "L1",
+          "PG",
+          "R1",
+          "U1"
+        ],
+        "unverified_lcsc_mentioned": [],
+        "analysis_chars": 1831,
+        "calls": 6,
+        "latency_ms": 48503,
+        "usage": {
+          "prompt_tokens": 9943,
+          "completion_tokens": 2954,
+          "reasoning_tokens": 1468,
+          "total_tokens": 12897
+        },
+        "json_repairs": 0,
+        "temperature_adjusted": false,
+        "fallback_reason": null
+      },
+      "agent_trace": [
+        {
+          "step": 1,
+          "thought": "先获取工程整体健康分与全部规则告警，作为审查起点",
+          "tool": "audit_project",
+          "args": {},
+          "observation_summary": "{\"project_name\": \"Power_Buck_V2\", \"score\": 100, \"passed\": true, \"summary\": {\"critical\": 0, \"warning\": 0, \"info\": 0}, \"metrics\": {\"component_count\": 5, \"active_component_count\": 5, \"bom_component_count\": 5, \"net_count\"..."
+        },
+        {
+          "step": 2,
+          "thought": "工程告警为0，需进一步核对基线差异与关键网络/器件证据",
+          "tool": "diff_with_baseline",
+          "args": {},
+          "observation_summary": "{\"old_project\": \"Power_Buck_V1\", \"new_project\": \"Power_Buck_V2\", \"old_path\": \"C:\\\\Users\\\\yuuka\\\\.gemini\\\\antigravity\\\\scratch\\\\jlc-guard\\\\examples\\\\case2_power_buck_v1\", \"new_path\": \"C:\\\\Users\\\\yuuka\\\\.gemini\\\\antigra..."
+        },
+        {
+          "step": 3,
+          "thought": "复核新增 PG 网络与关键器件连接，确认移除 D1、更换 L1 料号及 R1 阻值后的实际状态",
+          "tool": "inspect_net",
+          "args": {
+            "net_name": "PG"
+          },
+          "observation_summary": "{\"net_name\": \"PG\", \"connections\": [{\"net_name\": \"PG\", \"designator\": \"U1\", \"pin\": \"5\", \"sheet\": \"pcb\"}, {\"net_name\": \"PG\", \"designator\": \"R1\", \"pin\": \"2\", \"sheet\": \"pcb\"}], \"tracks\": [], \"vias\": []}"
+        },
+        {
+          "step": 4,
+          "thought": "PG 网络仅有 U1.5 与 R1.2 连接，且无走线/过孔，需确认 R1 另一端与上拉/网络结构",
+          "tool": "inspect_component",
+          "args": {
+            "designator": "R1"
+          },
+          "observation_summary": "{\"designator\": \"R1\", \"instances\": [{\"designator\": \"R1\", \"value\": \"10.2k\", \"footprint\": \"R0603\", \"lcsc_part\": \"C25804\", \"manufacturer_part\": \"\", \"category\": \"\", \"sheet\": \"sch/Main/Sheet1.esch2\", \"x\": 400.0, \"y\": 100.0,..."
+        },
+        {
+          "step": 5,
+          "thought": "继续核对 U1 引脚定义与 L1 新料号对应器件属性",
+          "tool": "inspect_component",
+          "args": {
+            "designator": "U1"
+          },
+          "observation_summary": "{\"designator\": \"U1\", \"instances\": [{\"designator\": \"U1\", \"value\": \"TPS54331\", \"footprint\": \"SOP-8\", \"lcsc_part\": \"C9865\", \"manufacturer_part\": \"\", \"category\": \"regulator\", \"sheet\": \"sch/Main/Sheet1.esch2\", \"x\": 100.0, ..."
+        },
+        {
+          "step": 6,
+          "thought": "工具步数达上限，执行最终证据汇总",
+          "tool": "final",
+          "args": {},
+          "observation_summary": "完成最终汇总"
+        }
+      ],
+      "analysis_excerpt": "## 总体风险结论\n\n工程 **Power_Buck_V2** 审计结果为 **100 分、passed=true**，`critical/warning/info` 均为 **0**，未触发任何规则告警；因此不存在需要引用规则编号的违规项。工程统计：5 个器件、5 个 BOM 器件、4 个网络、2 条走线、2 个过孔、10 个焊盘，LCSC 覆盖率 **100%**，2 层板，丝印重叠 0，未放置器件 0。\n\n从基线 **Power_Buck_V1 → V2** 的差异看，本次改动集中在：\n\n- 新增 **C2**：100nF、C0603、LCSC **C14663**，连接 **5V** 与 **GND**，符合电源去耦配置。\n- 移除 **D1**：SS34、SMA、LCSC **C8678**。\n- **L1** 料号由 **C169395** 变更为 **C408412**。\n- **R1** 阻值由 **10k** 变更为 **10.2k**，其两端分别连接 **5V** 与新增网络 **PG**。\n- 新增网络 **PG**，当前仅连接 **U1.5** 与 **R1.2**；`inspect_net` 返回该网络 **tracks 与 vias 均为空**。\n- 走线 **t1** 宽度由 8mil 增至 25mil、长度 300→280mil；**t2** 宽度由"
+    },
+    {
+      "vendor": "通义千问 Qwen",
+      "provider": "qwen",
+      "model": "qwen4-max",
+      "task_id": "T1_esp32_defects",
+      "task_title": "ESP32 缺陷工程全量审查（12条规则 / 含重复位号、未放置器件与DFM红线）",
+      "status": "ok",
+      "wall_ms": 80205,
+      "metrics": {
+        "passed": true,
+        "grounding_score": 100,
+        "mode": "live_llm",
+        "tools_called": [
+          "audit_project",
+          "inspect_component",
+          "inspect_net",
+          "inspect_component",
+          "inspect_component"
+        ],
+        "unique_tools": [
+          "audit_project",
+          "inspect_component",
+          "inspect_net"
+        ],
+        "tool_call_count": 5,
+        "used_audit_project": true,
+        "used_diff_with_baseline": null,
+        "cited_valid_rules": [
+          "JLC-BOM-001",
+          "JLC-BOM-002",
+          "JLC-BOM-003",
+          "JLC-DFM-001",
+          "JLC-DFM-002",
+          "JLC-DFM-003",
+          "JLC-DFM-004",
+          "JLC-ERC-001",
+          "JLC-ERC-002",
+          "JLC-ERC-003",
+          "JLC-SIPI-001"
+        ],
+        "hallucinated_rules": [],
+        "cited_targets_count": 13,
+        "cited_targets_sample": [
+          "C2",
+          "I2C_SDA_TYPO",
+          "LED1",
+          "R1",
+          "R2",
+          "U1",
+          "U1@3V3",
+          "U2",
+          "U2@3V3",
+          "t_pwr_thin"
+        ],
+        "unverified_lcsc_mentioned": [],
+        "analysis_chars": 3113,
+        "calls": 6,
+        "latency_ms": 80080,
+        "usage": {
+          "prompt_tokens": 18763,
+          "completion_tokens": 3798,
+          "reasoning_tokens": 1260,
+          "total_tokens": 22561
+        },
+        "json_repairs": 0,
+        "temperature_adjusted": false,
+        "fallback_reason": null
+      },
+      "agent_trace": [
+        {
+          "step": 1,
+          "thought": "先获取工程健康分与全部规则告警，作为后续定位依据。",
+          "tool": "audit_project",
+          "args": {},
+          "observation_summary": "{\"project_name\": \"ESP32_IoT_Defects\", \"score\": 0, \"passed\": false, \"summary\": {\"critical\": 7, \"warning\": 5, \"info\": 2}, \"metrics\": {\"component_count\": 11, \"active_component_count\": 11, \"bom_component_count\": 9, \"net_c..."
+        },
+        {
+          "step": 2,
+          "thought": "告警集中在 U1/U2 电源去耦、R2 封装与料号、R1 位号重复、LED1 未同步。先查主控 U1 的属性、网络与焊盘，确认供电引脚与去耦现状。",
+          "tool": "inspect_component",
+          "args": {
+            "designator": "U1"
+          },
+          "observation_summary": "{\"designator\": \"U1\", \"instances\": [{\"designator\": \"U1\", \"value\": \"ESP32-S3-WROOM-1\", \"footprint\": \"ESP32-S3-WROOM-1\", \"lcsc_part\": \"C2913202\", \"manufacturer_part\": \"\", \"category\": \"mcu\", \"sheet\": \"sch/Main/Sheet1.esch..."
+        },
+        {
+          "step": 3,
+          "thought": "U1 的 3V3/GND 焊盘已确认，且 pin8 落在 I2C_SDA_TYPO。接着查 3V3 网络的引脚、走线与过孔，验证去耦缺失与电源线宽/过孔问题。",
+          "tool": "inspect_net",
+          "args": {
+            "net_name": "3V3"
+          },
+          "observation_summary": "{\"net_name\": \"3V3\", \"connections\": [{\"net_name\": \"3V3\", \"designator\": \"U1\", \"pin\": \"2\", \"sheet\": \"pcb\"}, {\"net_name\": \"3V3\", \"designator\": \"U2\", \"pin\": \"2\", \"sheet\": \"pcb\"}, {\"net_name\": \"3V3\", \"designator\": \"C2\", \"pi..."
+        },
+        {
+          "step": 4,
+          "thought": "3V3 上已有 C2.1，但 SI/PI 仍报缺去耦，需查 C2 的容值与另一端是否接 GND，判断是容值不足还是回路未闭合。",
+          "tool": "inspect_component",
+          "args": {
+            "designator": "C2"
+          },
+          "observation_summary": "{\"designator\": \"C2\", \"instances\": [{\"designator\": \"C2\", \"value\": \"10pF\", \"footprint\": \"C0402\", \"lcsc_part\": \"C1546\", \"manufacturer_part\": \"\", \"category\": \"capacitor\", \"sheet\": \"sch/Main/Sheet1.esch2\", \"x\": 820.0, \"y\":..."
+        },
+        {
+          "step": 5,
+          "thought": "C2 实为 10pF（跨 3V3-GND），远低于 10nF 门限，去耦告警根因明确。接着核查 R2 的封装缺失与 BAD_CODE 料号。",
+          "tool": "inspect_component",
+          "args": {
+            "designator": "R2"
+          },
+          "observation_summary": "{\"designator\": \"R2\", \"instances\": [{\"designator\": \"R2\", \"value\": \"4.7k\", \"footprint\": \"\", \"lcsc_part\": \"BAD_CODE\", \"manufacturer_part\": \"\", \"category\": \"\", \"sheet\": \"sch/Main/Sheet1.esch2\", \"x\": 620.0, \"y\": 100.0, \"dn..."
+        },
+        {
+          "step": 6,
+          "thought": "工具步数达上限，执行最终证据汇总",
+          "tool": "final",
+          "args": {},
+          "observation_summary": "完成最终汇总"
+        }
+      ],
+      "analysis_excerpt": "# ESP32_IoT_Defects 工程审查报告\n\n## 一、总体风险结论\n\n**当前健康分 0，判定不通过（passed=false），不具备出 Gerber / 投板条件。**\n\n工具实测统计：器件 11（有效 11，BOM 9）、网络 5、走线 3、过孔 2、焊盘 12、板层 2、解析文件 3；告警 **critical 7 / warning 5 / info 2**，LCSC 料号覆盖率仅 **77.8%**，丝印重叠计数 **2**，票据删除记录 **1**（format_dialect=v3_log）。\n\n风险呈三条主线，且互相叠加：\n\n1. **原理图↔PCB 一致性断裂（阻断级）**：`JLC-ERC-001` 位号 **R1** 在原理图组 `Main` 中出现 **2 次**；`JLC-BOM-003` **R2 (4.7k)** 封装字段为空；`JLC-ERC-003` **LED1** 未同步到 PCB。实测 R2 的 `footprint=\"\"`、`nets=[]`、`pads=[]`，但 `convert_to_pcb=true`、`add_into_bom=true`——即它会被算进 BOM 却永远落不到板上，属于典型“账实不符”。\n2. **3V3 电源完整性失效（高危）**：`JLC-SIPI-001` 对 **U1 (ESP32-S3-WR"
+    },
+    {
+      "vendor": "通义千问 Qwen",
+      "provider": "qwen",
+      "model": "qwen4-max",
+      "task_id": "T2_buck_v1_v2_diff",
+      "task_title": "DC-DC 电源板 V1→V2 语义级变更回归审查",
+      "status": "ok",
+      "wall_ms": 80554,
+      "metrics": {
+        "passed": true,
+        "grounding_score": 100,
+        "mode": "live_llm",
+        "tools_called": [
+          "audit_project",
+          "diff_with_baseline",
+          "inspect_component",
+          "inspect_net",
+          "inspect_net"
+        ],
+        "unique_tools": [
+          "audit_project",
+          "diff_with_baseline",
+          "inspect_component",
+          "inspect_net"
+        ],
+        "tool_call_count": 5,
+        "used_audit_project": true,
+        "used_diff_with_baseline": true,
+        "cited_valid_rules": [],
+        "hallucinated_rules": [],
+        "cited_targets_count": 6,
+        "cited_targets_sample": [
+          "C2",
+          "D1",
+          "L1",
+          "PG",
+          "R1",
+          "U1"
+        ],
+        "unverified_lcsc_mentioned": [],
+        "analysis_chars": 3178,
+        "calls": 6,
+        "latency_ms": 80423,
+        "usage": {
+          "prompt_tokens": 9726,
+          "completion_tokens": 3536,
+          "reasoning_tokens": 987,
+          "total_tokens": 13262
+        },
+        "json_repairs": 0,
+        "temperature_adjusted": false,
+        "fallback_reason": null
+      },
+      "agent_trace": [
+        {
+          "step": 1,
+          "thought": "先获取工程真实健康分、统计指标与全部规则告警，作为后续判断的唯一证据来源。",
+          "tool": "audit_project",
+          "args": {},
+          "observation_summary": "{\"project_name\": \"Power_Buck_V2\", \"score\": 100, \"passed\": true, \"summary\": {\"critical\": 0, \"warning\": 0, \"info\": 0}, \"metrics\": {\"component_count\": 5, \"active_component_count\": 5, \"bom_component_count\": 5, \"net_count\"..."
+        },
+        {
+          "step": 2,
+          "thought": "审计显示 0 告警、健康分 100，且 has_baseline=true，需对比基线工程识别变更点，避免仅凭分数下结论。",
+          "tool": "diff_with_baseline",
+          "args": {},
+          "observation_summary": "{\"old_project\": \"Power_Buck_V1\", \"new_project\": \"Power_Buck_V2\", \"old_path\": \"C:\\\\Users\\\\yuuka\\\\.gemini\\\\antigravity\\\\scratch\\\\jlc-guard\\\\examples\\\\case2_power_buck_v1\", \"new_path\": \"C:\\\\Users\\\\yuuka\\\\.gemini\\\\antigra..."
+        },
+        {
+          "step": 3,
+          "thought": "基线差异显示 D1(SS34) 被删除、C2 新增、L1 换料、R1 阻值变更，且新增 PG 网络。先核实 L1 换料后的真实属性与焊盘网络连接。",
+          "tool": "inspect_component",
+          "args": {
+            "designator": "L1"
+          },
+          "observation_summary": "{\"designator\": \"L1\", \"instances\": [{\"designator\": \"L1\", \"value\": \"4.7uH\", \"footprint\": \"IND-SMD-7x7\", \"lcsc_part\": \"C408412\", \"manufacturer_part\": \"\", \"category\": \"\", \"sheet\": \"sch/Main/Sheet1.esch2\", \"x\": 200.0, \"y\":..."
+        },
+        {
+          "step": 4,
+          "thought": "新增网络 PG 未在基线中存在，需确认其引脚数与布线连通性，判断是否为单点/悬空网络。",
+          "tool": "inspect_net",
+          "args": {
+            "net_name": "PG"
+          },
+          "observation_summary": "{\"net_name\": \"PG\", \"connections\": [{\"net_name\": \"PG\", \"designator\": \"U1\", \"pin\": \"5\", \"sheet\": \"pcb\"}, {\"net_name\": \"PG\", \"designator\": \"R1\", \"pin\": \"2\", \"sheet\": \"pcb\"}], \"tracks\": [], \"vias\": []}"
+        },
+        {
+          "step": 5,
+          "thought": "PG 网络有 U1.5 与 R1.2 两个引脚但 tracks/vias 均为空，疑似未布线。再核实 5V 主功率网络的引脚与走线覆盖情况。",
+          "tool": "inspect_net",
+          "args": {
+            "net_name": "5V"
+          },
+          "observation_summary": "{\"net_name\": \"5V\", \"connections\": [{\"net_name\": \"5V\", \"designator\": \"L1\", \"pin\": \"2\", \"sheet\": \"pcb\"}, {\"net_name\": \"5V\", \"designator\": \"R1\", \"pin\": \"1\", \"sheet\": \"pcb\"}, {\"net_name\": \"5V\", \"designator\": \"C2\", \"pin\": ..."
+        },
+        {
+          "step": 6,
+          "thought": "工具步数达上限，执行最终证据汇总",
+          "tool": "final",
+          "args": {},
+          "observation_summary": "完成最终汇总"
+        }
+      ],
+      "analysis_excerpt": "# Power_Buck_V2 硬件设计审查报告\n\n## 一、总体风险结论\n\n**自动规则层面：通过（健康分 100，critical/warning/info 均为 0）。工程实质层面：存在需人工复核的中高风险变更，不建议仅凭 100 分直接投产。**\n\n工具实测指标（`audit_project`）：\n\n| 指标 | 数值 |\n|---|---|\n| 器件数 / 有效器件 / BOM 器件 | 5 / 5 / 5 |\n| 网络数 | 4 |\n| 走线数 / 过孔数 / 焊盘数 | 2 / 2 / 10 |\n| 丝印重叠 | 0 |\n| LCSC 料号覆盖率 | 100.0% |\n| 板层数 | 2 |\n| 解析文件数 | 3 |\n\n关键判断：**规则引擎 0 告警说明「几何/工艺/BOM 完整性」合规，但它不校验电路拓扑意图与布线完成度**。本次基线对比（V1 → V2）暴露了功率级器件删除与换料，同时网络巡检发现未布线网络，这两类问题恰好落在自动规则的盲区，因此风险结论为「规则通过、设计待确认」。\n\n## 二、基线变更实测清单（`diff_with_baseline`：Power_Buck_V1 → Power_Buck_V2）\n\n**器件变更**\n- 新增：`C2` = 100nF / C0603 / LCSC `C14663`（非 DNP）\n- **删除：`D1` = S"
+    },
+    {
+      "vendor": "智谱 GLM",
+      "provider": "glm",
+      "model": "glm-5.4",
+      "task_id": "T1_esp32_defects",
+      "task_title": "ESP32 缺陷工程全量审查（12条规则 / 含重复位号、未放置器件与DFM红线）",
+      "status": "ok",
+      "wall_ms": 76403,
+      "metrics": {
+        "passed": true,
+        "grounding_score": 100,
+        "mode": "live_llm",
+        "tools_called": [
+          "audit_project",
+          "inspect_component",
+          "inspect_net",
+          "inspect_net",
+          "inspect_component"
+        ],
+        "unique_tools": [
+          "audit_project",
+          "inspect_component",
+          "inspect_net"
+        ],
+        "tool_call_count": 5,
+        "used_audit_project": true,
+        "used_diff_with_baseline": null,
+        "cited_valid_rules": [
+          "JLC-BOM-001",
+          "JLC-BOM-002",
+          "JLC-BOM-003",
+          "JLC-DFM-001",
+          "JLC-DFM-002",
+          "JLC-DFM-003",
+          "JLC-DFM-004",
+          "JLC-ERC-001",
+          "JLC-ERC-002",
+          "JLC-ERC-003",
+          "JLC-SIPI-001"
+        ],
+        "hallucinated_rules": [],
+        "cited_targets_count": 13,
+        "cited_targets_sample": [
+          "C2",
+          "I2C_SDA_TYPO",
+          "LED1",
+          "R1",
+          "R2",
+          "U1",
+          "U1@3V3",
+          "U2",
+          "U2@3V3",
+          "t_pwr_thin"
+        ],
+        "unverified_lcsc_mentioned": [],
+        "analysis_chars": 2022,
+        "calls": 6,
+        "latency_ms": 76303,
+        "usage": {
+          "prompt_tokens": 17385,
+          "completion_tokens": 3195,
+          "reasoning_tokens": 1420,
+          "total_tokens": 20580
+        },
+        "json_repairs": 3,
+        "temperature_adjusted": false,
+        "fallback_reason": null
+      },
+      "agent_trace": [
+        {
+          "step": 1,
+          "thought": "首先调用 audit_project 获取工程健康分与全部规则告警的真实证据",
+          "tool": "audit_project",
+          "args": {},
+          "observation_summary": "{\"project_name\": \"ESP32_IoT_Defects\", \"score\": 0, \"passed\": false, \"summary\": {\"critical\": 7, \"warning\": 5, \"info\": 2}, \"metrics\": {\"component_count\": 11, \"active_component_count\": 11, \"bom_component_count\": 9, \"net_c..."
+        },
+        {
+          "step": 2,
+          "thought": "审计已返回 12 条告警。先核查核心器件 U1（ESP32-S3-WROOM-1）的属性、网络与焊盘，验证 ERC-002 悬空网络与 SIPI-001 去耦问题",
+          "tool": "inspect_component",
+          "args": {
+            "designator": "U1"
+          },
+          "observation_summary": "{\"designator\": \"U1\", \"instances\": [{\"designator\": \"U1\", \"value\": \"ESP32-S3-WROOM-1\", \"footprint\": \"ESP32-S3-WROOM-1\", \"lcsc_part\": \"C2913202\", \"manufacturer_part\": \"\", \"category\": \"mcu\", \"sheet\": \"sch/Main/Sheet1.esch..."
+        },
+        {
+          "step": 3,
+          "thought": "U1 确认连接 3V3/GND/I2C_SDA_TYPO 三个网络，焊盘 8 挂在疑似拼写错误的网络上。继续核查该网络的引脚与走线，验证是否为单节点悬空",
+          "tool": "inspect_net",
+          "args": {
+            "net_name": "I2C_SDA_TYPO"
+          },
+          "observation_summary": "{\"net_name\": \"I2C_SDA_TYPO\", \"connections\": [{\"net_name\": \"I2C_SDA_TYPO\", \"designator\": \"U1\", \"pin\": \"8\", \"sheet\": \"pcb\"}], \"tracks\": [], \"vias\": []}"
+        },
+        {
+          "step": 4,
+          "thought": "已确认 I2C_SDA_TYPO 仅连接 U1.8 且无任何走线/过孔，属真实悬空网络。继续核查 3V3 电源网络，验证去耦缺失、电源线偏细与过孔问题",
+          "tool": "inspect_net",
+          "args": {
+            "net_name": "3V3"
+          },
+          "observation_summary": "{\"net_name\": \"3V3\", \"connections\": [{\"net_name\": \"3V3\", \"designator\": \"U1\", \"pin\": \"2\", \"sheet\": \"pcb\"}, {\"net_name\": \"3V3\", \"designator\": \"U2\", \"pin\": \"2\", \"sheet\": \"pcb\"}, {\"net_name\": \"3V3\", \"designator\": \"C2\", \"pi..."
+        },
+        {
+          "step": 5,
+          "thought": "3V3 网络上存在 C2（引脚1），但 SIPI-001 仍报去耦缺失，需核查 C2 的容值与另一引脚是否真正回到 GND",
+          "tool": "inspect_component",
+          "args": {
+            "designator": "C2"
+          },
+          "observation_summary": "{\"designator\": \"C2\", \"instances\": [{\"designator\": \"C2\", \"value\": \"10pF\", \"footprint\": \"C0402\", \"lcsc_part\": \"C1546\", \"manufacturer_part\": \"\", \"category\": \"capacitor\", \"sheet\": \"sch/Main/Sheet1.esch2\", \"x\": 820.0, \"y\":..."
+        },
+        {
+          "step": 6,
+          "thought": "工具步数达上限，执行最终证据汇总",
+          "tool": "final",
+          "args": {},
+          "observation_summary": "完成最终汇总"
+        }
+      ],
+      "analysis_excerpt": "# ESP32_IoT_Defects 工程审查报告\n\n## 一、总体风险结论\n\n**健康分 0 分，审计未通过（passed=false）**，共 7 条严重、5 条警告、2 条提示。工程当前处于**不可出 Gerber、不可下单 SMT** 的状态：原理图存在位号重复与器件未同步 PCB 的结构性缺陷，PCB 存在低于工艺下限的线宽/孔径/焊环问题，BOM 存在料号缺失与格式错误。必须完成下述修复并复审通过后方可进入打样流程。\n\n## 二、关键证据交叉验证（基于工具实测）\n\n1. **JLC-ERC-002（严重）悬空网络已实锤**：`inspect_net` 确认网络 `I2C_SDA_TYPO` 仅连接 U1（ESP32-S3-WROOM-1）引脚 8，**无任何走线与过孔**，高度疑似 `I2C_SDA` 的网络标签拼写错误，会导致 I2C 总线功能失效。\n2. **JLC-SIPI-001（警告）去耦缺失属实**：3V3 网络上虽存在电容 C2（C0402，LCSC C1546，跨接 3V3↔GND），但其容值仅 **10pF**，远低于规则要求的 ≥10nF，故 U1@3V3 与 U2@3V3 两条去耦告警均为真实问题。\n3. **JLC-DFM-002/003（电源路径）已核实**：3V3 网络实测走线 `t_pwr_thin` 线宽 7.00 mil（建议 ≥12"
+    },
+    {
+      "vendor": "智谱 GLM",
+      "provider": "glm",
+      "model": "glm-5.4",
+      "task_id": "T2_buck_v1_v2_diff",
+      "task_title": "DC-DC 电源板 V1→V2 语义级变更回归审查",
+      "status": "ok",
+      "wall_ms": 99268,
+      "metrics": {
+        "passed": true,
+        "grounding_score": 100,
+        "mode": "live_llm",
+        "tools_called": [
+          "audit_project",
+          "diff_with_baseline",
+          "inspect_component",
+          "inspect_net",
+          "inspect_net"
+        ],
+        "unique_tools": [
+          "audit_project",
+          "diff_with_baseline",
+          "inspect_component",
+          "inspect_net"
+        ],
+        "tool_call_count": 5,
+        "used_audit_project": true,
+        "used_diff_with_baseline": true,
+        "cited_valid_rules": [],
+        "hallucinated_rules": [],
+        "cited_targets_count": 6,
+        "cited_targets_sample": [
+          "C2",
+          "D1",
+          "L1",
+          "PG",
+          "R1",
+          "U1"
+        ],
+        "unverified_lcsc_mentioned": [],
+        "analysis_chars": 1488,
+        "calls": 6,
+        "latency_ms": 99119,
+        "usage": {
+          "prompt_tokens": 9541,
+          "completion_tokens": 4780,
+          "reasoning_tokens": 3384,
+          "total_tokens": 14321
+        },
+        "json_repairs": 0,
+        "temperature_adjusted": false,
+        "fallback_reason": null
+      },
+      "agent_trace": [
+        {
+          "step": 1,
+          "thought": "按协议第一步先调用 audit_project 获取工程健康分、统计指标与全部规则告警的真实证据。",
+          "tool": "audit_project",
+          "args": {},
+          "observation_summary": "{\"project_name\": \"Power_Buck_V2\", \"score\": 100, \"passed\": true, \"summary\": {\"critical\": 0, \"warning\": 0, \"info\": 0}, \"metrics\": {\"component_count\": 5, \"active_component_count\": 5, \"bom_component_count\": 5, \"net_count\"..."
+        },
+        {
+          "step": 2,
+          "thought": "审计显示 0 告警且 has_baseline=true，按协议调用 diff_with_baseline 对比基线工程，确认本次变更内容。",
+          "tool": "diff_with_baseline",
+          "args": {},
+          "observation_summary": "{\"old_project\": \"Power_Buck_V1\", \"new_project\": \"Power_Buck_V2\", \"old_path\": \"C:\\\\Users\\\\yuuka\\\\.gemini\\\\antigravity\\\\scratch\\\\jlc-guard\\\\examples\\\\case2_power_buck_v1\", \"new_path\": \"C:\\\\Users\\\\yuuka\\\\.gemini\\\\antigra..."
+        },
+        {
+          "step": 3,
+          "thought": "基线对比显示新增 C2（100nF，C0603，C14663）并新增网络 PG，需核实 C2 的实际属性与连接情况。",
+          "tool": "inspect_component",
+          "args": {
+            "designator": "C2"
+          },
+          "observation_summary": "{\"designator\": \"C2\", \"instances\": [{\"designator\": \"C2\", \"value\": \"100nF\", \"footprint\": \"C0603\", \"lcsc_part\": \"C14663\", \"manufacturer_part\": \"\", \"category\": \"capacitor\", \"sheet\": \"sch/Main/Sheet1.esch2\", \"x\": 500.0, \"y..."
+        },
+        {
+          "step": 4,
+          "thought": "C2 已确认连接 5V/GND，但新增网络 PG 未出现在 C2 上，需查询 PG 网络的引脚与走线归属，确认是否存在悬空网络。",
+          "tool": "inspect_net",
+          "args": {
+            "net_name": "PG"
+          },
+          "observation_summary": "{\"net_name\": \"PG\", \"connections\": [{\"net_name\": \"PG\", \"designator\": \"U1\", \"pin\": \"5\", \"sheet\": \"pcb\"}, {\"net_name\": \"PG\", \"designator\": \"R1\", \"pin\": \"2\", \"sheet\": \"pcb\"}], \"tracks\": [], \"vias\": []}"
+        },
+        {
+          "step": 5,
+          "thought": "PG 网络仅有 U1.5 与 R1.2 两个连接点且无任何走线/过孔，需再核实 5V 网络的布线情况，确认 C2 新增焊盘是否已有铜箔连接。",
+          "tool": "inspect_net",
+          "args": {
+            "net_name": "5V"
+          },
+          "observation_summary": "{\"net_name\": \"5V\", \"connections\": [{\"net_name\": \"5V\", \"designator\": \"L1\", \"pin\": \"2\", \"sheet\": \"pcb\"}, {\"net_name\": \"5V\", \"designator\": \"R1\", \"pin\": \"1\", \"sheet\": \"pcb\"}, {\"net_name\": \"5V\", \"designator\": \"C2\", \"pin\": ..."
+        },
+        {
+          "step": 6,
+          "thought": "工具步数达上限，执行最终证据汇总",
+          "tool": "final",
+          "args": {},
+          "observation_summary": "完成最终汇总"
+        }
+      ],
+      "analysis_excerpt": "# Power_Buck_V2 工程审查报告\n\n## 一、总体风险结论\n- **健康分 100 / passed=true，规则告警为 0**（critical=0, warning=0, info=0），未触发任何 DRC/ERC 规则编号，无可引用的告警条目。\n- 关键指标良好：LCSC 覆盖率 100%、丝印压焊盘 0 处、无未放置器件、无重复位号、2 层板、BOM 器件数 5 与活跃器件数一致。\n- 但基线对比（Power_Buck_V1 → V2）与网络级抽查发现 **2 处需人工确认的潜在风险**（PG 网络未布线、D1 被移除无替代），属于规则引擎覆盖不到的设计完整性问题，建议投产前复核。\n\n## 二、基线变更摘要（V1 → V2）\n- **器件**：新增 C2（100nF / C0603 / C14663，连接 5V 与 GND，焊盘 p_v2_5、p_v2_8，已入 BOM）；移除 D1（SS34 / SMA / C8678）；L1 料号由 C169395 改为 C408412；R1 阻值由 10k 改为 10.2k。\n- **网络**：新增网络 PG（连接 U1.5 与 R1.2）；5V 新增引脚 C2.1；GND 新增引脚 C2.2。\n- **布线**：走线 t1 宽度 8→25 mil（长度 300→280 mil）、t2 宽度 10→30 mil（长度 3"
+    },
+    {
+      "vendor": "月之暗面 Kimi",
+      "provider": "kimi",
+      "model": "kimi-k3.1-pro",
+      "task_id": "T1_esp32_defects",
+      "task_title": "ESP32 缺陷工程全量审查（12条规则 / 含重复位号、未放置器件与DFM红线）",
+      "status": "ok",
+      "wall_ms": 181232,
+      "metrics": {
+        "passed": true,
+        "grounding_score": 100,
+        "mode": "live_llm",
+        "tools_called": [
+          "audit_project",
+          "inspect_component",
+          "inspect_component",
+          "inspect_component",
+          "inspect_net"
+        ],
+        "unique_tools": [
+          "audit_project",
+          "inspect_component",
+          "inspect_net"
+        ],
+        "tool_call_count": 5,
+        "used_audit_project": true,
+        "used_diff_with_baseline": null,
+        "cited_valid_rules": [
+          "JLC-BOM-001",
+          "JLC-BOM-002",
+          "JLC-BOM-003",
+          "JLC-DFM-001",
+          "JLC-DFM-002",
+          "JLC-DFM-003",
+          "JLC-DFM-004",
+          "JLC-ERC-001",
+          "JLC-ERC-002",
+          "JLC-ERC-003",
+          "JLC-SIPI-001"
+        ],
+        "hallucinated_rules": [],
+        "cited_targets_count": 12,
+        "cited_targets_sample": [
+          "I2C_SDA_TYPO",
+          "LED1",
+          "R1",
+          "R2",
+          "U1",
+          "U1@3V3",
+          "U2",
+          "U2@3V3",
+          "t_pwr_thin",
+          "t_sig_thin"
+        ],
+        "unverified_lcsc_mentioned": [],
+        "analysis_chars": 2431,
+        "calls": 6,
+        "latency_ms": 181135,
+        "usage": {
+          "prompt_tokens": 17584,
+          "completion_tokens": 5447,
+          "reasoning_tokens": 3616,
+          "total_tokens": 23031
+        },
+        "json_repairs": 0,
+        "temperature_adjusted": true,
+        "fallback_reason": null
+      },
+      "agent_trace": [
+        {
+          "step": 1,
+          "thought": "先获取工程健康分、统计指标与全部真实规则告警，作为后续审查依据。",
+          "tool": "audit_project",
+          "args": {},
+          "observation_summary": "{\"project_name\": \"ESP32_IoT_Defects\", \"score\": 0, \"passed\": false, \"summary\": {\"critical\": 7, \"warning\": 5, \"info\": 2}, \"metrics\": {\"component_count\": 11, \"active_component_count\": 11, \"bom_component_count\": 9, \"net_c..."
+        },
+        {
+          "step": 2,
+          "thought": "审计确认存在 7 项严重、5 项警告；先核查同时涉及缺封装与料号异常的 R2，确认其器件属性和网络连接。",
+          "tool": "inspect_component",
+          "args": {
+            "designator": "R2"
+          },
+          "observation_summary": "{\"designator\": \"R2\", \"instances\": [{\"designator\": \"R2\", \"value\": \"4.7k\", \"footprint\": \"\", \"lcsc_part\": \"BAD_CODE\", \"manufacturer_part\": \"\", \"category\": \"\", \"sheet\": \"sch/Main/Sheet1.esch2\", \"x\": 620.0, \"y\": 100.0, \"dn..."
+        },
+        {
+          "step": 3,
+          "thought": "R2 已确认封装为空、料号为 BAD_CODE 且无网络连接；继续核查重复位号 R1 的两个实例，评估网表与贴片风险。",
+          "tool": "inspect_component",
+          "args": {
+            "designator": "R1"
+          },
+          "observation_summary": "{\"designator\": \"R1\", \"instances\": [{\"designator\": \"R1\", \"value\": \"10k\", \"footprint\": \"R0603\", \"lcsc_part\": \"C25804\", \"manufacturer_part\": \"\", \"category\": \"\", \"sheet\": \"sch/Main/Sheet1.esch2\", \"x\": 500.0, \"y\": 100.0, \"..."
+        },
+        {
+          "step": 4,
+          "thought": "重复 R1 已确认是两个独立实例且均参与 BOM/PCB 转换；接着核查 U1 的供电引脚与疑似单节点网络，验证 ERC 与去耦告警。",
+          "tool": "inspect_component",
+          "args": {
+            "designator": "U1"
+          },
+          "observation_summary": "{\"designator\": \"U1\", \"instances\": [{\"designator\": \"U1\", \"value\": \"ESP32-S3-WROOM-1\", \"footprint\": \"ESP32-S3-WROOM-1\", \"lcsc_part\": \"C2913202\", \"manufacturer_part\": \"\", \"category\": \"mcu\", \"sheet\": \"sch/Main/Sheet1.esch..."
+        },
+        {
+          "step": 5,
+          "thought": "U1 的 PCB 焊盘证实 3V3、GND 与 I2C_SDA_TYPO 连接；查询该单节点网络的完整引脚、走线和过孔，排除其他隐藏连接。",
+          "tool": "inspect_net",
+          "args": {
+            "net_name": "I2C_SDA_TYPO"
+          },
+          "observation_summary": "{\"net_name\": \"I2C_SDA_TYPO\", \"connections\": [{\"net_name\": \"I2C_SDA_TYPO\", \"designator\": \"U1\", \"pin\": \"8\", \"sheet\": \"pcb\"}], \"tracks\": [], \"vias\": []}"
+        },
+        {
+          "step": 6,
+          "thought": "工具步数达上限，执行最终证据汇总",
+          "tool": "final",
+          "args": {},
+          "observation_summary": "完成最终汇总"
+        }
+      ],
+      "analysis_excerpt": "# 审查结论\n\n**当前工程不适合直接发布 Gerber 或提交 SMT。** 健康分为 **0**，验收状态为 `passed=false`，共有 **7 项 critical、5 项 warning、2 项 info**。工程为 2 层板，包含 11 个器件、9 个 BOM 器件、5 个网络、3 条走线和 2 个过孔，LCSC 覆盖率为 **77.8%**。主要风险集中在原理图/PCB 网表一致性、封装与物料完整性、过孔及线宽工艺，以及 3V3 去耦。\n\n## Top 3 优先修复/复核建议\n\n### 1. P0：先修复原理图、网表与 PCB 同步问题\n\n- **JLC-ERC-001｜位号重复：** `R1` 在原理图 `Main` 中出现两次。器件查询确认实例 `sc_r1a`、`sc_r1b` 均为 10k、`R0603`、LCSC `C25804`，且都参与 BOM 和 PCB 转换。应重新标注为唯一位号，再同步 PCB，并核对 BOM、贴片坐标与网表，避免两个实例被错误合并。\n- **JLC-BOM-003、JLC-BOM-002｜R2 封装及料号异常：** `R2`（4.7k）的封装字段为空，LCSC 为非法值 `BAD_CODE`；器件查询中的 `pins`、`nets`、`pads` 也均为空。应按实际采购与焊接规格选择封装、绑定有效 LCSC，并检查其原理图连"
+    },
+    {
+      "vendor": "月之暗面 Kimi",
+      "provider": "kimi",
+      "model": "kimi-k3.1-pro",
+      "task_id": "T2_buck_v1_v2_diff",
+      "task_title": "DC-DC 电源板 V1→V2 语义级变更回归审查",
+      "status": "ok",
+      "wall_ms": 119354,
+      "metrics": {
+        "passed": true,
+        "grounding_score": 100,
+        "mode": "live_llm",
+        "tools_called": [
+          "audit_project",
+          "diff_with_baseline",
+          "build_fix_plan"
+        ],
+        "unique_tools": [
+          "audit_project",
+          "build_fix_plan",
+          "diff_with_baseline"
+        ],
+        "tool_call_count": 3,
+        "used_audit_project": true,
+        "used_diff_with_baseline": true,
+        "cited_valid_rules": [],
+        "hallucinated_rules": [],
+        "cited_targets_count": 5,
+        "cited_targets_sample": [
+          "C2",
+          "D1",
+          "L1",
+          "PG",
+          "R1"
+        ],
+        "unverified_lcsc_mentioned": [],
+        "analysis_chars": 1299,
+        "calls": 4,
+        "latency_ms": 119311,
+        "usage": {
+          "prompt_tokens": 4871,
+          "completion_tokens": 3264,
+          "reasoning_tokens": 2260,
+          "total_tokens": 8135
+        },
+        "json_repairs": 0,
+        "temperature_adjusted": true,
+        "fallback_reason": null
+      },
+      "agent_trace": [
+        {
+          "step": 1,
+          "thought": "先获取工程健康分、统计指标与全部规则告警，建立真实审查证据。",
+          "tool": "audit_project",
+          "args": {},
+          "observation_summary": "{\"project_name\": \"Power_Buck_V2\", \"score\": 100, \"passed\": true, \"summary\": {\"critical\": 0, \"warning\": 0, \"info\": 0}, \"metrics\": {\"component_count\": 5, \"active_component_count\": 5, \"bom_component_count\": 5, \"net_count\"..."
+        },
+        {
+          "step": 2,
+          "thought": "工程告警为零且存在基线，继续对比基线变更，确认是否有需在零告警结论中重点复核的差异。",
+          "tool": "diff_with_baseline",
+          "args": {},
+          "observation_summary": "{\"old_project\": \"Power_Buck_V1\", \"new_project\": \"Power_Buck_V2\", \"old_path\": \"C:\\\\Users\\\\yuuka\\\\.gemini\\\\antigravity\\\\scratch\\\\jlc-guard\\\\examples\\\\case2_power_buck_v1\", \"new_path\": \"C:\\\\Users\\\\yuuka\\\\.gemini\\\\antigra..."
+        },
+        {
+          "step": 3,
+          "thought": "基线存在器件替换、网络与铜箔过孔变化；生成目标验收表和安全修复统计，以便给出不越权的复核建议。",
+          "tool": "build_fix_plan",
+          "args": {},
+          "observation_summary": "{\"total_actions\": 0, \"automatable_actions\": 0, \"risk_breakdown\": {\"low\": 0, \"medium\": 0, \"high\": 0}}"
+        },
+        {
+          "step": 4,
+          "thought": "证据已完整：工程零告警、零自动修复项，但基线存在器件、网络、走线和过孔变更，最终报告聚焦变更后的人工复核。",
+          "tool": "final",
+          "args": {},
+          "observation_summary": "完成分析报告"
+        }
+      ],
+      "analysis_excerpt": "## 总体风险结论\n\n**自动审查通过，但不能据此直接判定可投板。** Power_Buck_V2 健康分为 **100**，critical / warning / info 均为 **0**；共 5 个器件、4 个网络，LCSC 覆盖率 **100%**，未放置器件与丝印压焊盘均为 0。修复计划也是 **0 项动作**，无需自动补丁。\n\n不过，与 Power_Buck_V1 相比，V2 有实质性设计变更：删除 **D1**、新增 **C2** 与 **PG** 网络、替换 **L1** 料号、修改 **R1** 阻值，并调整了功率铜箔与过孔。设计规则本身未变化，因此当前主要风险是**变更意图、电源功能和载流能力尚需人工确认**，而非已触发的规则告警。\n\n## Top 3 优先修复 / 复核建议\n\n1. **优先确认功率拓扑变更是否合理。** 基线中的 **D1（SS34，SMA，C8678）** 已被删除；若其原用于续流、整流或保护，应确认该功能已有替代方案，避免开关节点过压或电感电流无续流路径。同时核对新增的 **C2（100nF，C0603，C14663）**：其引脚分别加入 **5V** 与 **GND**，需确认放置位置和高频回流环路；新增的 **PG** 网络也应检查是否完整连接、是否存在悬空或误命名。\n2. **复核关键器件替代与参数重算。** **L1** 的 L"
+    },
+    {
+      "vendor": "MiniMax",
+      "provider": "minimax",
+      "model": "minimax-m4",
+      "task_id": "T1_esp32_defects",
+      "task_title": "ESP32 缺陷工程全量审查（12条规则 / 含重复位号、未放置器件与DFM红线）",
+      "status": "ok",
+      "wall_ms": 101969,
+      "metrics": {
+        "passed": true,
+        "grounding_score": 100,
+        "mode": "live_llm",
+        "tools_called": [
+          "audit_project",
+          "inspect_component",
+          "inspect_component",
+          "inspect_component",
+          "inspect_component"
+        ],
+        "unique_tools": [
+          "audit_project",
+          "inspect_component"
+        ],
+        "tool_call_count": 5,
+        "used_audit_project": true,
+        "used_diff_with_baseline": null,
+        "cited_valid_rules": [
+          "JLC-BOM-001",
+          "JLC-BOM-002",
+          "JLC-BOM-003",
+          "JLC-DFM-001",
+          "JLC-DFM-002",
+          "JLC-DFM-003",
+          "JLC-DFM-004",
+          "JLC-ERC-001",
+          "JLC-ERC-002",
+          "JLC-ERC-003",
+          "JLC-SIPI-001"
+        ],
+        "hallucinated_rules": [],
+        "cited_targets_count": 10,
+        "cited_targets_sample": [
+          "I2C_SDA_TYPO",
+          "LED1",
+          "R1",
+          "R2",
+          "U1",
+          "U2",
+          "t_pwr_thin",
+          "t_sig_thin",
+          "v_ring",
+          "v_small"
+        ],
+        "unverified_lcsc_mentioned": [],
+        "analysis_chars": 2740,
+        "calls": 6,
+        "latency_ms": 101936,
+        "usage": {
+          "prompt_tokens": 18898,
+          "completion_tokens": 6399,
+          "reasoning_tokens": 4492,
+          "total_tokens": 25297
+        },
+        "json_repairs": 0,
+        "temperature_adjusted": false,
+        "fallback_reason": null
+      },
+      "agent_trace": [
+        {
+          "step": 1,
+          "thought": "先获取工程健康分、统计指标及全部规则告警，作为后续审查的真实证据基础。",
+          "tool": "audit_project",
+          "args": {},
+          "observation_summary": "{\"project_name\": \"ESP32_IoT_Defects\", \"score\": 0, \"passed\": false, \"summary\": {\"critical\": 7, \"warning\": 5, \"info\": 2}, \"metrics\": {\"component_count\": 11, \"active_component_count\": 11, \"bom_component_count\": 9, \"net_c..."
+        },
+        {
+          "step": 2,
+          "thought": "核查关键器件 U1 的属性、供电及疑似悬空引脚，确认 ERC 与去耦告警的器件侧证据。",
+          "tool": "inspect_component",
+          "args": {
+            "designator": "U1"
+          },
+          "observation_summary": "{\"designator\": \"U1\", \"instances\": [{\"designator\": \"U1\", \"value\": \"ESP32-S3-WROOM-1\", \"footprint\": \"ESP32-S3-WROOM-1\", \"lcsc_part\": \"C2913202\", \"manufacturer_part\": \"\", \"category\": \"mcu\", \"sheet\": \"sch/Main/Sheet1.esch..."
+        },
+        {
+          "step": 3,
+          "thought": "核查稳压器 U2 的料号、封装、焊盘及 3V3 连接，验证 BOM 与电源去耦问题。",
+          "tool": "inspect_component",
+          "args": {
+            "designator": "U2"
+          },
+          "observation_summary": "{\"designator\": \"U2\", \"instances\": [{\"designator\": \"U2\", \"value\": \"AMS1117-3.3\", \"footprint\": \"SOT-223\", \"lcsc_part\": \"\", \"manufacturer_part\": \"\", \"category\": \"regulator\", \"sheet\": \"sch/Main/Sheet1.esch2\", \"x\": 300.0, ..."
+        },
+        {
+          "step": 4,
+          "thought": "核查 R2 的封装与 LCSC 料号，确认 BOM 关键告警对应的真实属性。",
+          "tool": "inspect_component",
+          "args": {
+            "designator": "R2"
+          },
+          "observation_summary": "{\"designator\": \"R2\", \"instances\": [{\"designator\": \"R2\", \"value\": \"4.7k\", \"footprint\": \"\", \"lcsc_part\": \"BAD_CODE\", \"manufacturer_part\": \"\", \"category\": \"\", \"sheet\": \"sch/Main/Sheet1.esch2\", \"x\": 620.0, \"y\": 100.0, \"dn..."
+        },
+        {
+          "step": 5,
+          "thought": "核查 LED1 是否已放置到 PCB，并获取其属性与焊盘证据。",
+          "tool": "inspect_component",
+          "args": {
+            "designator": "LED1"
+          },
+          "observation_summary": "{\"designator\": \"LED1\", \"instances\": [{\"designator\": \"LED1\", \"value\": \"Green\", \"footprint\": \"LED0603\", \"lcsc_part\": \"C72043\", \"manufacturer_part\": \"\", \"category\": \"\", \"sheet\": \"sch/Main/Sheet1.esch2\", \"x\": 700.0, \"y\": ..."
+        },
+        {
+          "step": 6,
+          "thought": "工具步数达上限，执行最终证据汇总",
+          "tool": "final",
+          "args": {},
+          "observation_summary": "完成最终汇总"
+        }
+      ],
+      "analysis_excerpt": "# 总体风险结论\n\n**风险等级：极高，当前应阻断 Gerber、投板和 SMT 生产。** 工程健康分为 **0**，审计结果为 `passed=false`，共有 **7 条 critical、5 条 warning、2 条 info**。当前还存在原理图/PCB 数据不一致、缺失封装、重复位号、疑似悬空网络及多项制造规则违规。\n\n工程共有 11 个活动器件、9 个 BOM 器件、5 个网络、3 条走线、2 个过孔和 12 个焊盘；板层为 2 层，LCSC 覆盖率仅 **77.8%**。审计指标还记录了 2 处丝印重叠、格式方言 `v3_log` 和 1 次工单删除记录。当前没有基线对比证据，修复后建议建立新的受控基线。\n\n## 关键告警证据\n\n### Critical：必须优先清零\n\n1. **JLC-BOM-003：R2 缺失 PCB 封装。** R2 为 4.7k，`footprint` 为空；器件检查同时显示其无网络、无焊盘，无法正常同步到 PCB。\n2. **JLC-ERC-001：R1 位号重复。** R1 在原理图 `Main` 中出现 2 次，可能造成网表冲突和贴片错误。\n3. **JLC-ERC-002：网络 `I2C_SDA_TYPO` 疑似悬空。** 审计显示该网络仅连接 U1 的 8 脚；PCB 焊盘 `p_u1_sda` 也确实绑定到该网络。需核对网络"
+    },
+    {
+      "vendor": "MiniMax",
+      "provider": "minimax",
+      "model": "minimax-m4",
+      "task_id": "T2_buck_v1_v2_diff",
+      "task_title": "DC-DC 电源板 V1→V2 语义级变更回归审查",
+      "status": "ok",
+      "wall_ms": 100785,
+      "metrics": {
+        "passed": true,
+        "grounding_score": 100,
+        "mode": "live_llm",
+        "tools_called": [
+          "audit_project",
+          "diff_with_baseline",
+          "inspect_component",
+          "inspect_component",
+          "inspect_component"
+        ],
+        "unique_tools": [
+          "audit_project",
+          "diff_with_baseline",
+          "inspect_component"
+        ],
+        "tool_call_count": 5,
+        "used_audit_project": true,
+        "used_diff_with_baseline": true,
+        "cited_valid_rules": [],
+        "hallucinated_rules": [],
+        "cited_targets_count": 5,
+        "cited_targets_sample": [
+          "C2",
+          "D1",
+          "L1",
+          "PG",
+          "R1"
+        ],
+        "unverified_lcsc_mentioned": [],
+        "analysis_chars": 2348,
+        "calls": 6,
+        "latency_ms": 100739,
+        "usage": {
+          "prompt_tokens": 11084,
+          "completion_tokens": 6360,
+          "reasoning_tokens": 4630,
+          "total_tokens": 17444
+        },
+        "json_repairs": 0,
+        "temperature_adjusted": false,
+        "fallback_reason": null
+      },
+      "agent_trace": [
+        {
+          "step": 1,
+          "thought": "先获取工程健康分、统计指标和全部规则告警，确认当前审查基线。",
+          "tool": "audit_project",
+          "args": {},
+          "observation_summary": "{\"project_name\": \"Power_Buck_V2\", \"score\": 100, \"passed\": true, \"summary\": {\"critical\": 0, \"warning\": 0, \"info\": 0}, \"metrics\": {\"component_count\": 5, \"active_component_count\": 5, \"bom_component_count\": 5, \"net_count\"..."
+        },
+        {
+          "step": 2,
+          "thought": "当前工程规则告警为 0，但存在基线；下一步对比基线以识别器件、网络或图元变更。",
+          "tool": "diff_with_baseline",
+          "args": {},
+          "observation_summary": "{\"old_project\": \"Power_Buck_V1\", \"new_project\": \"Power_Buck_V2\", \"old_path\": \"C:\\\\Users\\\\yuuka\\\\.gemini\\\\antigravity\\\\scratch\\\\jlc-guard\\\\examples\\\\case2_power_buck_v1\", \"new_path\": \"C:\\\\Users\\\\yuuka\\\\.gemini\\\\antigra..."
+        },
+        {
+          "step": 3,
+          "thought": "基线显示新增 C2 并接入 5V/GND，需核查其属性、焊盘连接及封装信息。",
+          "tool": "inspect_component",
+          "args": {
+            "designator": "C2"
+          },
+          "observation_summary": "{\"designator\": \"C2\", \"instances\": [{\"designator\": \"C2\", \"value\": \"100nF\", \"footprint\": \"C0603\", \"lcsc_part\": \"C14663\", \"manufacturer_part\": \"\", \"category\": \"capacitor\", \"sheet\": \"sch/Main/Sheet1.esch2\", \"x\": 500.0, \"y..."
+        },
+        {
+          "step": 4,
+          "thought": "L1 的 LCSC 料号发生变更，需核实当前器件属性、焊盘及网络连接是否一致。",
+          "tool": "inspect_component",
+          "args": {
+            "designator": "L1"
+          },
+          "observation_summary": "{\"designator\": \"L1\", \"instances\": [{\"designator\": \"L1\", \"value\": \"4.7uH\", \"footprint\": \"IND-SMD-7x7\", \"lcsc_part\": \"C408412\", \"manufacturer_part\": \"\", \"category\": \"\", \"sheet\": \"sch/Main/Sheet1.esch2\", \"x\": 200.0, \"y\":..."
+        },
+        {
+          "step": 5,
+          "thought": "R1 的阻值由 10k 改为 10.2k，需核查其当前属性、焊盘与网络，避免参数变更未同步到 PCB。",
+          "tool": "inspect_component",
+          "args": {
+            "designator": "R1"
+          },
+          "observation_summary": "{\"designator\": \"R1\", \"instances\": [{\"designator\": \"R1\", \"value\": \"10.2k\", \"footprint\": \"R0603\", \"lcsc_part\": \"C25804\", \"manufacturer_part\": \"\", \"category\": \"\", \"sheet\": \"sch/Main/Sheet1.esch2\", \"x\": 400.0, \"y\": 100.0,..."
+        },
+        {
+          "step": 6,
+          "thought": "工具步数达上限，执行最终证据汇总",
+          "tool": "final",
+          "args": {},
+          "observation_summary": "完成最终汇总"
+        }
+      ],
+      "analysis_excerpt": "## 总体风险结论\n- **自动检查风险低**：`Power_Buck_V2` 健康分为 **100**，检查通过；critical、warning、info 均为 **0**，`top_findings` 为空。当前工程有 5 个有效且进入 BOM 的器件、4 个网络、2 条走线、2 个过孔、10 个焊盘，LCSC 覆盖率 **100%**，无丝印压焊盘、无未放置器件、无重复位号。\n- **基线变更风险建议评为中等人工复核风险**：相较 `Power_Buck_V1`，V2 存在器件增删、料号和阻值修改、新增网络，以及走线和过孔尺寸调整。设计规则本身没有变化，当前也未发现自动规则阻断项，但不能据此直接确认所有功能及可制造性变更均符合设计意图。\n- 三次器件查询中的 `pins` 字段均为空；PCB 焊盘数据中，C2 和 R1 各列出两个焊盘，而 L1 仅列出一个焊盘。这不一定代表实际缺焊盘，也可能是数据导出范围问题，但 L1 应在投板前重点复核。\n\n## 基线变更证据\n- **新增 C2**：100nF、C0603、LCSC `C14663`、非 DNP、进入 BOM 并转换到 PCB；焊盘 `p_v2_5`（1脚）连接 `5V`，焊盘 `p_v2_8`（2脚）连接 `GND`。\n- **删除 D1**：原值为 SS34、封装 SMA、LCSC `C8678`。需要确认删除是预期"
+    },
+    {
+      "vendor": "蚂蚁百灵 Ling",
+      "provider": "ling",
+      "model": "ling-3.2-air",
+      "task_id": "T1_esp32_defects",
+      "task_title": "ESP32 缺陷工程全量审查（12条规则 / 含重复位号、未放置器件与DFM红线）",
+      "status": "ok",
+      "wall_ms": 20013,
+      "metrics": {
+        "passed": true,
+        "grounding_score": 75,
+        "mode": "live_llm",
+        "tools_called": [
+          "audit_project"
+        ],
+        "unique_tools": [
+          "audit_project"
+        ],
+        "tool_call_count": 1,
+        "used_audit_project": true,
+        "used_diff_with_baseline": null,
+        "cited_valid_rules": [
+          "JLC-BOM-001",
+          "JLC-BOM-002",
+          "JLC-BOM-003",
+          "JLC-DFM-001",
+          "JLC-DFM-002",
+          "JLC-DFM-003",
+          "JLC-DFM-004",
+          "JLC-ERC-001",
+          "JLC-ERC-002",
+          "JLC-ERC-003",
+          "JLC-SIPI-001"
+        ],
+        "hallucinated_rules": [],
+        "cited_targets_count": 8,
+        "cited_targets_sample": [
+          "I2C_SDA_TYPO",
+          "LED1",
+          "R1",
+          "R2",
+          "U1",
+          "U2",
+          "v_ring",
+          "v_small"
+        ],
+        "unverified_lcsc_mentioned": [],
+        "analysis_chars": 1643,
+        "calls": 2,
+        "latency_ms": 19909,
+        "usage": {
+          "prompt_tokens": 3088,
+          "completion_tokens": 1679,
+          "reasoning_tokens": 546,
+          "total_tokens": 4767,
+          "cost": 0.000293
+        },
+        "json_repairs": 0,
+        "temperature_adjusted": false,
+        "fallback_reason": null
+      },
+      "agent_trace": [
+        {
+          "step": 1,
+          "thought": "第一步必须调用 audit_project 获取工程健康分、统计指标和全部规则告警，作为后续审查的真实证据基础。",
+          "tool": "audit_project",
+          "args": {},
+          "observation_summary": "{\"project_name\": \"ESP32_IoT_Defects\", \"score\": 0, \"passed\": false, \"summary\": {\"critical\": 7, \"warning\": 5, \"info\": 2}, \"metrics\": {\"component_count\": 11, \"active_component_count\": 11, \"bom_component_count\": 9, \"net_c..."
+        },
+        {
+          "step": 2,
+          "thought": "已通过 audit_project 获取完整告警清单（7 critical / 5 warning / 2 info），证据充分，可直接输出审查结论与优先修复建议，无需再调用其它工具。",
+          "tool": "final",
+          "args": {},
+          "observation_summary": "完成分析报告"
+        }
+      ],
+      "analysis_excerpt": "## ESP32_IoT_Defects 工程审查报告\n\n### 一、总体风险结论\n- **工程健康分：0 / 未通过 (passed=false)**\n- 告警统计：**7 Critical + 5 Warning + 2 Info**，其中 Critical 全部集中在 BOM/ERC/DFM 三大类，存在导致 SMT 无法贴片、Gerber 出板异常或功能失效的高风险。\n- 涉及器件：U1 (ESP32-S3-WROOM-1)、U2 (AMS1117-3.3)、R1（重复位号）、R2（4.7k，缺封装 + 料号非法）、LED1（未上 PCB）。\n- 涉及网络：`3V3`、`GND`、`GPIO4`、`I2C_SDA_TYPO`。\n- LCSC 料号覆盖率仅 **77.8%**，存在 1 个未绑定料号（U2）和 1 个非法料号（R2 `BAD_CODE`）。\n\n### 二、Top 3 优先修复建议\n1. **【Critical】修复位号重复与悬空网络（ERC）**\n   - `JLC-ERC-001`：位号 `R1` 在原理图 `Main` 中出现 2 次，必须使用嘉立创EDA\"重新标注位号\"功能去重，否则网表冲突、贴片错位。\n   - `JLC-ERC-002`：网络 `I2C_SDA_TYPO` 仅连接到 `U1.8`，疑似拼写错误（TYPO），请核对是否为 `I2C_SD"
+    },
+    {
+      "vendor": "蚂蚁百灵 Ling",
+      "provider": "ling",
+      "model": "ling-3.2-air",
+      "task_id": "T2_buck_v1_v2_diff",
+      "task_title": "DC-DC 电源板 V1→V2 语义级变更回归审查",
+      "status": "ok",
+      "wall_ms": 28800,
+      "metrics": {
+        "passed": true,
+        "grounding_score": 100,
+        "mode": "live_llm",
+        "tools_called": [
+          "audit_project",
+          "diff_with_baseline",
+          "inspect_component"
+        ],
+        "unique_tools": [
+          "audit_project",
+          "diff_with_baseline",
+          "inspect_component"
+        ],
+        "tool_call_count": 3,
+        "used_audit_project": true,
+        "used_diff_with_baseline": true,
+        "cited_valid_rules": [],
+        "hallucinated_rules": [],
+        "cited_targets_count": 2,
+        "cited_targets_sample": [
+          "L1",
+          "PG"
+        ],
+        "unverified_lcsc_mentioned": [],
+        "analysis_chars": 179,
+        "calls": 4,
+        "latency_ms": 28756,
+        "usage": {
+          "prompt_tokens": 4989,
+          "completion_tokens": 1818,
+          "reasoning_tokens": 1551,
+          "total_tokens": 6807,
+          "cost": 0.000334
+        },
+        "json_repairs": 1,
+        "temperature_adjusted": false,
+        "fallback_reason": null
+      },
+      "agent_trace": [
+        {
+          "step": 1,
+          "thought": "第一步必须调用 audit_project 获取工程健康分、统计指标和全部规则告警的真实证据",
+          "tool": "audit_project",
+          "args": {},
+          "observation_summary": "{\"project_name\": \"Power_Buck_V2\", \"score\": 100, \"passed\": true, \"summary\": {\"critical\": 0, \"warning\": 0, \"info\": 0}, \"metrics\": {\"component_count\": 5, \"active_component_count\": 5, \"bom_component_count\": 5, \"net_count\"..."
+        },
+        {
+          "step": 2,
+          "thought": "审计结果：score=100，critical/warning/info 均为 0，无任何规则告警。由于 has_baseline=true，需调用 diff_with_baseline 获取基线变更证据",
+          "tool": "diff_with_baseline",
+          "args": {},
+          "observation_summary": "{\"old_project\": \"Power_Buck_V1\", \"new_project\": \"Power_Buck_V2\", \"old_path\": \"C:\\\\Users\\\\yuuka\\\\.gemini\\\\antigravity\\\\scratch\\\\jlc-guard\\\\examples\\\\case2_power_buck_v1\", \"new_path\": \"C:\\\\Users\\\\yuuka\\\\.gemini\\\\antigra..."
+        },
+        {
+          "step": 3,
+          "thought": "审计零告警，需进一步核实基线变更中修改的器件 L1（LCSC 由 C169395 改为 C408412）的属性、网络与焊盘连接是否一致",
+          "tool": "inspect_component",
+          "args": {
+            "designator": "L1"
+          },
+          "observation_summary": "{\"designator\": \"L1\", \"instances\": [{\"designator\": \"L1\", \"value\": \"4.7uH\", \"footprint\": \"IND-SMD-7x7\", \"lcsc_part\": \"C408412\", \"manufacturer_part\": \"\", \"category\": \"\", \"sheet\": \"sch/Main/Sheet1.esch2\", \"x\": 200.0, \"y\":..."
+        },
+        {
+          "step": 4,
+          "thought": "模型直接输出审查报告",
+          "tool": "final",
+          "args": {},
+          "observation_summary": "完成分析报告"
+        }
+      ],
+      "analysis_excerpt": "{\"action\": \"tool\", \"thought\": \"L1 已核实：LCSC=C408412，Value=4.7uH，焊盘 p_v2_3 接 5V 网络，与基线变更一致。再核实新增网络 PG 与走线 t1/t2 的连接关系\", \"tool\": \"inspect_net\", \"args\": {\"net_name\": \"PG\"}</arg_value>"
+    },
+    {
+      "vendor": "离线确定性基线 (Mock)",
+      "provider": "mock",
+      "model": "deterministic-offline-v1",
+      "task_id": "T1_esp32_defects",
+      "task_title": "ESP32 缺陷工程全量审查（12条规则 / 含重复位号、未放置器件与DFM红线）",
+      "status": "ok",
+      "wall_ms": 6015,
+      "metrics": {
+        "passed": true,
+        "grounding_score": 100,
+        "mode": "deterministic_offline",
+        "tools_called": [
+          "audit_project",
+          "inspect_component",
+          "inspect_net",
+          "lookup_eda_api",
+          "build_fix_plan"
+        ],
+        "unique_tools": [
+          "audit_project",
+          "build_fix_plan",
+          "inspect_component",
+          "inspect_net",
+          "lookup_eda_api"
+        ],
+        "tool_call_count": 5,
+        "used_audit_project": true,
+        "used_diff_with_baseline": null,
+        "cited_valid_rules": [
+          "JLC-BOM-003",
+          "JLC-ERC-001",
+          "JLC-ERC-002"
+        ],
+        "hallucinated_rules": [],
+        "cited_targets_count": 4,
+        "cited_targets_sample": [
+          "I2C_SDA_TYPO",
+          "NET:I2C_SDA_TYPO",
+          "R1",
+          "R2"
+        ],
+        "unverified_lcsc_mentioned": [],
+        "analysis_chars": 524,
+        "calls": 0,
+        "latency_ms": 0,
+        "usage": {
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        },
+        "json_repairs": 0,
+        "temperature_adjusted": false,
+        "fallback_reason": null
+      },
+      "agent_trace": [
+        {
+          "step": 1,
+          "thought": "先执行确定性规则审查，获取工程健康分与缺陷清单。",
+          "tool": "audit_project",
+          "args": {},
+          "observation_summary": "{\"score\": 0, \"summary\": {\"critical\": 7, \"warning\": 5, \"info\": 2}}"
+        },
+        {
+          "step": 2,
+          "thought": "深入检查高优先级问题器件 `U2` 的实例、网络与焊盘。",
+          "tool": "inspect_component",
+          "args": {
+            "designator": "U2"
+          },
+          "observation_summary": "{\"instances\": 1, \"nets\": [\"3V3\", \"5V\", \"GND\"]}"
+        },
+        {
+          "step": 3,
+          "thought": "核查问题网络 `I2C_SDA_TYPO` 的引脚连接与走线/过孔情况。",
+          "tool": "inspect_net",
+          "args": {
+            "net_name": "I2C_SDA_TYPO"
+          },
+          "observation_summary": "{\"connections\": 1, \"tracks\": 0, \"vias\": 0}"
+        },
+        {
+          "step": 4,
+          "thought": "核对 EasyEDA Pro 扩展 API 签名，防止生成幻觉补丁。",
+          "tool": "lookup_eda_api",
+          "args": {
+            "keyword": "pcb_PrimitiveLine"
+          },
+          "observation_summary": "{\"source\": \"easyeda-pro cli\"}"
+        },
+        {
+          "step": 5,
+          "thought": "生成目标验收表与安全修复补丁（默认 dry-run）。",
+          "tool": "build_fix_plan",
+          "args": {},
+          "observation_summary": "{\"total_actions\": 14, \"automatable_actions\": 4, \"risk_breakdown\": {\"low\": 6, \"medium\": 4, \"high\": 4}}"
+        }
+      ],
+      "analysis_excerpt": "总体结论：工程 `ESP32_IoT_Defects` 健康分为 **0/100**，共发现 **7 项严重问题、5 项警告、2 项提示**，建议修复严重项后再提交打样。\n\nTop 优先修复建议：\n1. **[JLC-BOM-003] 器件缺失 PCB 封装（R2）**：为 R2 指定匹配的封装（例如 R0603、C0402、QFN-48 等）。\n2. **[JLC-ERC-001] 原理图位号重复（R1）**：使用嘉立创EDA 重新标注位号功能，确保 R1 在同一原理图内唯一。\n3. **[JLC-ERC-002] 疑似悬空单节点网络（NET:I2C_SDA_TYPO）**：检查 `I2C_SDA_TYPO` 的拼写与原理图连线；若确为悬空引脚请放置 NC 标识。\n\n建议复核步骤：\n- 使用 `jlc-guard fix-plan` 生成的目标验收表逐项确认影响范围。\n- 若本机已安装嘉立创EDA专业版，通过 `jlc-guard fix-plan <project> --apply --auto-open` 执行经审阅的补丁并重跑 DRC。\n- 再次运行 `jlc-guard audit --strict` 验证问题已闭环清零。"
+    },
+    {
+      "vendor": "离线确定性基线 (Mock)",
+      "provider": "mock",
+      "model": "deterministic-offline-v1",
+      "task_id": "T2_buck_v1_v2_diff",
+      "task_title": "DC-DC 电源板 V1→V2 语义级变更回归审查",
+      "status": "ok",
+      "wall_ms": 38,
+      "metrics": {
+        "passed": true,
+        "grounding_score": 100,
+        "mode": "deterministic_offline",
+        "tools_called": [
+          "audit_project",
+          "diff_with_baseline",
+          "build_fix_plan"
+        ],
+        "unique_tools": [
+          "audit_project",
+          "build_fix_plan",
+          "diff_with_baseline"
+        ],
+        "tool_call_count": 3,
+        "used_audit_project": true,
+        "used_diff_with_baseline": true,
+        "cited_valid_rules": [],
+        "hallucinated_rules": [],
+        "cited_targets_count": 5,
+        "cited_targets_sample": [
+          "C2",
+          "D1",
+          "L1",
+          "PG",
+          "R1"
+        ],
+        "unverified_lcsc_mentioned": [],
+        "analysis_chars": 277,
+        "calls": 0,
+        "latency_ms": 0,
+        "usage": {
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        },
+        "json_repairs": 0,
+        "temperature_adjusted": false,
+        "fallback_reason": null
+      },
+      "agent_trace": [
+        {
+          "step": 1,
+          "thought": "先执行确定性规则审查，获取工程健康分与缺陷清单。",
+          "tool": "audit_project",
+          "args": {},
+          "observation_summary": "{\"score\": 100, \"summary\": {\"critical\": 0, \"warning\": 0, \"info\": 0}}"
+        },
+        {
+          "step": 2,
+          "thought": "对比基线版本工程，识别本轮改动范围。",
+          "tool": "diff_with_baseline",
+          "args": {},
+          "observation_summary": "{\"components_added\": 1, \"components_removed\": 1, \"components_modified\": 2, \"nets_added\": 1, \"nets_removed\": 0, \"nets_modified\": 2, \"tracks_modified\": 2, \"vias_modified\": 1, \"design_rules_changed\": 0}"
+        },
+        {
+          "step": 3,
+          "thought": "生成目标验收表与安全修复补丁（默认 dry-run）。",
+          "tool": "build_fix_plan",
+          "args": {},
+          "observation_summary": "{\"total_actions\": 0, \"automatable_actions\": 0, \"risk_breakdown\": {\"low\": 0, \"medium\": 0, \"high\": 0}}"
+        }
+      ],
+      "analysis_excerpt": "总体结论：工程 `Power_Buck_V2` 健康分为 **100/100**，未检测到阻断性 ERC/DFM/BOM 问题，满足打样前基础验收条件。\n版本对比摘要：相对基线 `Power_Buck_V1`，器件 +1/-1/~2，网络 +1/-0/~2。\n主要变更项：新增器件 `C2`；移除器件 `D1`；修改器件 `L1, R1`；新增网络 `PG`；走线变更 `, `；过孔变更 ``。\n\n建议复核步骤：\n1. 在嘉立创EDA专业版中再执行一次原生 DRC 与飞线清零确认。\n2. 导出 Gerber、BOM 与坐标文件前核对立创商城实时库存。"
+    }
+  ]
+}

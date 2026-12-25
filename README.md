@@ -29,7 +29,8 @@
 5. **多步 Tool-Calling AI Agent（零幻觉 + 优雅降级）**：
    - 内置工具：`audit_project`、`inspect_component`、`inspect_net`、`lookup_eda_api`、`diff_with_baseline`、`build_fix_plan`。
    - 完整记录 `agent_trace`（步骤、思考、工具、观察摘要），并在 HTML/Markdown 报告中展示。
-   - 统一适配 **DeepSeek、通义千问 Qwen、OpenAI、Anthropic Claude、Google Gemini、Ollama 本地模型** 与 **`mock` 离线确定性引擎**；缺少 Key 或接口返回异常时自动安全降级。
+   - 统一适配 **DeepSeek、通义千问 Qwen、智谱 GLM、月之暗面 Kimi、MiniMax、蚂蚁百灵 Ling、OpenAI / 兼容聚合网关（`--base-url`）、Anthropic Claude、Google Gemini、Ollama 本地模型** 与 **`mock` 离线确定性引擎**；内置 400/422 温度自适应重试与多厂商 JSON 容错修复；缺少 Key 或接口返回异常时自动安全降级。
+   - **已真机实测通过 6 家大模型厂商**（14/14 全通过，0 幻觉规则），详见 [docs/model-compat.md](docs/model-compat.md) 与 [scripts/eval_models.py](scripts/eval_models.py)。
 6. **安全修复计划与在线闭环（默认 Dry-Run + 自动快照回滚）**：
    - 使用 `json.dumps` 安全转义 JS 字面量，全部 7 个扩展 API 均经 JLCEDA Pro 4.1.140 `doc api` 实测核验（`jlc-guard eda verify-apis`）。
    - 支持 `fix-plan --apply --engine auto|cli|source`：执行前自动创建 SHA-256 快照（`.jlc-guard-snapshots/`），支持实时 CLI 会话修改落盘或 V3 协议追加补丁 + 官方 `lceda-pro format validate` 硬门控（校验失败自动回滚），自动重审输出 Before → After 对比，并支持 `jlc-guard rollback` 一键恢复。详见 [docs/cli-apply-verification.md](docs/cli-apply-verification.md)。
@@ -98,9 +99,9 @@ python -m jlc_guard rollback <你的.eprj3工程目录>
 
 ## 大模型配置与 MCP 挂载
 
-支持的环境变量：`DEEPSEEK_API_KEY`（`deepseek`）、`DASHSCOPE_API_KEY`（`qwen`）、`OPENAI_API_KEY`（`openai`）、`ANTHROPIC_API_KEY`（`claude`）、`GEMINI_API_KEY`（`gemini`）、`ollama` 本地服务。
+支持的环境变量：`DEEPSEEK_API_KEY`（`deepseek`）、`DASHSCOPE_API_KEY`（`qwen`）、`ZHIPU_API_KEY`（`glm`）、`MOONSHOT_API_KEY`（`kimi`）、`MINIMAX_API_KEY`（`minimax`）、`ANT_MAAS_API_KEY`（`ling`）、`OPENAI_API_KEY`（`openai`）、`OPENAI_COMPAT_API_KEY`（`openai_compat` 配合 `--base-url`）、`ANTHROPIC_API_KEY`（`claude`）、`GEMINI_API_KEY`（`gemini`）、`ollama` 本地服务。
 
-> 说明：项目测试套件已通过本地 Mock HTTP Server 覆盖 OpenAI / Anthropic / Gemini 三类协议及异常响应解析；提交参赛前建议填入你自己的真实 API Key 实测并记录模型兼容性结果。
+> 说明：项目已完成 **6 家大模型厂商统一任务真机实测**（[docs/model-compat.md](docs/model-compat.md)），同时单测覆盖 OpenAI / Anthropic / Gemini 三类原生协议、Kimi 422 温度自适应重试与多厂商畸形 JSON 修复。
 
 MCP 配置示例：
 

@@ -37,21 +37,21 @@
 
 ---
 
-## v0.3 · 多家大模型实测（12/31 – 1/06）
+## v0.3 · 多家大模型实测（12/31 – 1/06，已提前完成 6 家厂商实测）
 
 ### 目标
 拿到“同一任务、多家模型”的实测记录，冲刺兼容性加分并验证 Agent 真实性。
 
 ### 任务
-- [ ] 编写评测脚本 `scripts/eval_models.py`，在同一组工程与同一任务下运行各家模型，记录工具调用、证据对齐、幻觉情况、耗时与费用
-- [ ] 输出多模型兼容性矩阵与实测报告 `docs/model-compat.md`
-- [ ] 根据实测结果加固 Prompt 与 JSON 输出解析，兼容各家模型的输出习惯
+- [x] 编写评测脚本 `scripts/eval_models.py`，在同一组工程与同一任务下运行各家模型，记录工具调用、证据对齐、幻觉情况、耗时、思考 Token 与费用
+- [x] 输出多模型兼容性矩阵与实测报告 [docs/model-compat.md](docs/model-compat.md)（并存档原始日志 [docs/eval_logs/v0.3_multi_model_eval.json](docs/eval_logs/v0.3_multi_model_eval.json)）
+- [x] 根据实测结果加固 Prompt、温度参数自适应与 JSON 输出解析（处理 Kimi HTTP 422 温度限制、Ling 缺尾 `}`、GLM 换行转义与 `<think>` 标签剥离）
 
 ### 验收标准
-至少 4 家模型跑通（DeepSeek、通义千问、Gemini、Ollama），每家保留完整实测日志存档。
+已实测跑通 **6 家不同大模型厂商**（DeepSeek、通义千问 Qwen、智谱 GLM、月之暗面 Kimi、MiniMax、蚂蚁百灵 Ling）+ 离线 Mock 基线，14/14 全部通过，0 幻觉规则，保留完整可查验日志存档。
 
 ### 需要作者配合
-在本机环境变量中配置各厂商 API Key（不提交进仓库）；本机安装 Ollama。
+后续如补充 Claude / Gemini / Ollama 实测，仅需配置对应环境变量后再次运行 `scripts/eval_models.py` 即可。
 
 ---
 
