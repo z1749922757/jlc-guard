@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from .models import (
+    BoardOutlineSegment,
     Component,
     NetConnection,
     Pad,
@@ -31,6 +32,7 @@ from .models import (
     SilkscreenOverlap,
     Track,
     Via,
+    is_ignore_attribute,
 )
 
 POWER_NET_RE = re.compile(
@@ -101,6 +103,8 @@ def _is_copper_layer(layer_id: int) -> bool:
 def _infer_category_from_tags(tags: list[str], title: str = "") -> str:
     joined = " ".join(str(t) for t in tags) + " " + title
     low = joined.lower()
+    if any(key in low for key in ("晶振", "晶体谐振器", "crystal", "xtal")):
+        return "crystal"
     if any(k in joined for k in ("电容", "贴片电容", "电解电容")) or "capacitor" in low:
         return "capacitor"
     if any(k in joined for k in ("稳压", "电源管理", "降压", "升压", "LDO")) or any(k in low for k in ("regulator", "ldo", "buck", "pmic")):
@@ -306,38 +310,28 @@ def parse_v2_array_records(text: str) -> tuple[str | None, list[tuple[dict[str, 
             inline_attrs: dict[str, Any] = {}
             part_id = ""
             layer_id = 1
-            x = 0.0
-            y = 0.0
             angle = 0.0
 
             if is_pcb_doc and len(arr) >= 7 and isinstance(arr[2], (int, float)) and isinstance(arr[3], (int, float)):
-                # Real V2 PCB: ["COMPONENT", id, locked, layerId, x, y, angle, {attrs}, ...]
-                if len(arr) >= 8 and isinstance(arr[7], dict):
-                    layer_id = _to_int(arr[3], default=1)
-                    x = _to_float(arr[4])
-                    y = _to_float(arr[5])
-                    angle = _to_float(arr[6])
-                    inline_attrs = dict(arr[7])
-                else:
-                    # Simplified V2 PCB: ["COMPONENT", id, layerId, x, y]
-                    layer_id = _to_int(arr[2], default=1)
-                    x = _to_float(arr[3])
-                    y = _to_float(arr[4])
+                layer_id = _to_int(arr[3], default=1)
+                pos_x, pos_y = arr[4], arr[5]
+                angle = _to_float(arr[6])
             else:
-                # Real V2 SCH: ["COMPONENT", id, partName, x, y, rot, mirror, {attrs}]
-                if len(arr) >= 3 and isinstance(arr[2], str):
+                if is_pcb_doc and len(arr) >= 3:
+                    layer_id = _to_int(arr[2], default=1)
+                elif len(arr) >= 3 and isinstance(arr[2], str):
                     part_id = arr[2]
-                x = _to_float(arr[3] if len(arr) > 3 else 0.0)
-                y = _to_float(arr[4] if len(arr) > 4 else 0.0)
-                if len(arr) >= 8 and isinstance(arr[7], dict):
-                    inline_attrs = dict(arr[7])
+                pos_x = arr[3] if len(arr) > 3 else None
+                pos_y = arr[4] if len(arr) > 4 else None
+            if len(arr) >= 8 and isinstance(arr[7], dict):
+                inline_attrs = dict(arr[7])
 
             records.append(
                 (
                     {"type": "COMPONENT", "id": comp_id},
                     {
-                        "x": x,
-                        "y": y,
+                        "x": pos_x,
+                        "y": pos_y,
                         "angle": angle,
                         "layerId": layer_id,
                         "partId": part_id,
@@ -404,33 +398,26 @@ def parse_v2_array_records(text: str) -> tuple[str | None, list[tuple[dict[str, 
                 )
             )
 
-        elif rec_type == "LINE" and len(arr) >= 9:
-            # Real V2 PCB LINE: ["LINE", id, locked(int), netName(str), layerId(int), sx, sy, ex, ey, width, ...]
-            if len(arr) >= 10 and isinstance(arr[2], (int, float)) and isinstance(arr[3], str):
-                net_name = str(arr[3] or "")
-                layer_id = _to_int(arr[4], default=1)
-                sx, sy, ex, ey = _to_float(arr[5]), _to_float(arr[6]), _to_float(arr[7]), _to_float(arr[8])
-                width = _to_float(arr[9])
+        elif rec_type in {"LINE", "TRACK", "POLY", "ARC", "RECT"} and len(arr) >= 4:
+            layer_index = 3
+            if isinstance(arr[2], (int, float)):
+                layer_index = 4 if isinstance(arr[3], str) or arr[3] is None else 2
+            if len(arr) <= layer_index:
+                continue
+            net_name = str(arr[layer_index - 1] or "") if layer_index > 2 else ""
+            geometry = {"netName": net_name, "layerId": _to_int(arr[layer_index], 1)}
+            values = arr[layer_index + 1:]
+            if rec_type == "POLY":
+                geometry["path"] = next((value for value in values if isinstance(value, list)), [])
+            elif rec_type == "RECT" and len(values) >= 4:
+                geometry.update(zip(("x", "y", "width", "height"), values))
+            elif rec_type in {"LINE", "TRACK", "ARC"} and len(values) >= 4:
+                geometry.update(zip(("startX", "startY", "endX", "endY"), values))
+                if len(values) > 4:
+                    geometry["angle" if rec_type == "ARC" else "width"] = values[4]
             else:
-                # Simplified: ["LINE", id, netName, layerId, sx, sy, ex, ey, width]
-                net_name = str(arr[2] or "")
-                layer_id = _to_int(arr[3], default=1)
-                sx, sy, ex, ey = _to_float(arr[4]), _to_float(arr[5]), _to_float(arr[6]), _to_float(arr[7])
-                width = _to_float(arr[8])
-            records.append(
-                (
-                    {"type": "LINE", "id": str(arr[1])},
-                    {
-                        "netName": net_name,
-                        "layerId": layer_id,
-                        "startX": sx,
-                        "startY": sy,
-                        "endX": ex,
-                        "endY": ey,
-                        "width": width,
-                    },
-                )
-            )
+                continue
+            records.append(({"type": rec_type, "id": str(arr[1])}, geometry))
 
         elif rec_type == "VIA" and len(arr) >= 7:
             # Real V2 PCB VIA: ["VIA", id, locked(int), netName(str), ruleName(str), cx, cy, holeD, viaD, ...]
@@ -545,12 +532,12 @@ class _ParseContext:
     pcb_components: list[Component] = field(default_factory=list)
     sch_comp_by_id: dict[str, Component] = field(default_factory=dict)
     pcb_comp_by_id: dict[str, Component] = field(default_factory=dict)
-    pcb_comp_angle: dict[str, tuple[float, int]] = field(default_factory=dict)  # id -> (angle_deg, layerId)
+    pcb_comp_angle: dict[tuple[str, str], tuple[float, int]] = field(default_factory=dict)
     devices_by_uuid: dict[str, _DeviceLibInfo] = field(default_factory=dict)
     footprints_by_uuid: dict[str, _FootprintLibInfo] = field(default_factory=dict)
     symbols_by_uuid: dict[str, _SymbolLibInfo] = field(default_factory=dict)
     pending_attrs: list[tuple[str, str, str, Any]] = field(default_factory=list)
-    pending_pad_nets: list[tuple[str, str, str, str]] = field(default_factory=list)  # (comp_ref, pin, net, sheet)
+    pending_pad_nets: list[tuple[str, str, str, str, str]] = field(default_factory=list)
     net_conn_set: set[tuple[str, str, str]] = field(default_factory=set)
     layer_ids_seen: set[int] = field(default_factory=set)
     declared_unplaced: list[str] = field(default_factory=list)
@@ -670,6 +657,9 @@ def _register_library_subdoc(ctx: _ParseContext, sd: SubDocument) -> None:
                     width_mil=_to_float(_first_not_none(dp.get("width"), inner.get("width"), default=0.0)),
                     height_mil=_to_float(_first_not_none(dp.get("height"), inner.get("height"), default=0.0)),
                     hole_width_mil=_to_float(_first_not_none(hole.get("width"), default=0.0)),
+                    pad_type=str(dp.get("padType") or "").upper(),
+                    angle_deg=_to_float(inner.get("padAngle")),
+                    radius_mil=_to_float(dp.get("radius")),
                 )
             )
 
@@ -725,6 +715,78 @@ def _is_non_physical_sch_component(comp: Component, ctx: _ParseContext) -> bool:
     return False
 
 
+def _line_points(record: dict[str, Any]) -> tuple[float, float, float, float] | None:
+    coords = [_to_float(record.get(key), math.nan) for key in ("startX", "startY", "endX", "endY")]
+    if all(math.isfinite(coord) for coord in coords):
+        return coords[0], coords[1], coords[2], coords[3]
+    return None
+
+
+def _outline_path(path: list[Any], group: str) -> list[BoardOutlineSegment]:
+    """Decode EasyEDA path commands; open polylines must not be implicitly closed."""
+    if not path:
+        return []
+    if all(isinstance(point, dict) for point in path):
+        path = [point.get(key) for point in path for key in ("x", "y")]
+    if isinstance(path[0], list):
+        if all(isinstance(pair, list) and len(pair) == 2 for pair in path):
+            path = [coord for pair in path for coord in pair]
+        else:
+            return [segment for sub in path if isinstance(sub, list) for segment in _outline_path(sub, group)]
+    if path[0] in ("R", "RECT") and len(path) >= 5:
+        left, top, width, height = map(_to_float, path[1:5])
+        path = [left, top, left + width, top, left + width, top - height, left, top - height, "Z"]
+    elif path[0] in ("CIRCLE", "C") and len(path) >= 4:
+        center_x, center_y, radius = map(_to_float, path[1:4])
+        if radius <= 0:
+            return []
+        path = [center_x + radius, center_y, "ARC", 180, center_x - radius, center_y,
+                "ARC", 180, center_x + radius, center_y]
+
+    segments = []
+    start = previous = None
+    tokens = iter(path)
+    for token in tokens:
+        sweep = 0.0
+        if token in ("Z", "CLOSE") and start is not None:
+            point = start
+        else:
+            if token in ("L", "LINE"):
+                continue
+            if token in ("ARC", "A"):
+                sweep = _to_float(next(tokens, None))
+                token = next(tokens, None)
+            elif token == "M":
+                start = previous = None
+                continue
+            point = _to_float(token, math.nan), _to_float(next(tokens, None), math.nan)
+            if not all(math.isfinite(coord) for coord in point):
+                break
+        if previous is None:
+            start = point
+        elif previous != point:
+            segments.append(BoardOutlineSegment(*previous, *point, sweep, group))
+        previous = point
+    return segments
+
+
+def _outline_segments(kind: str, record: dict[str, Any], group: str) -> list[BoardOutlineSegment]:
+    path = record.get("path", record.get("points"))
+    if isinstance(path, list):
+        return _outline_path(path, group)
+    coords = _line_points(record)
+    if kind == "RECT":
+        if coords:
+            left, top, right, bottom = coords
+            return _outline_path(["R", left, top, right - left, top - bottom], group)
+        return _outline_path(["R", record.get("x", record.get("startX")), record.get("y", record.get("startY")),
+                              record.get("width"), record.get("height")], group)
+    if coords:
+        sweep = _to_float(record.get("sweepAngle", record.get("angle"))) if kind == "ARC" else 0.0
+        return [BoardOutlineSegment(*coords, sweep, group)]
+    return []
+
+
 def _apply_document_records(
     project: ProjectData,
     ctx: _ParseContext,
@@ -748,6 +810,14 @@ def _apply_document_records(
     for outer, inner in records:
         rec_type = str(outer.get("type") or inner.get("type") or "").upper()
         rec_id = str(outer.get("id") or inner.get("id") or "")
+
+        if doc_kind == "pcb":
+            kind = rec_type.removeprefix("PCB_")
+            if kind in {"COMPONENT", "LINE", "TRACK", "POLY", "ARC", "RECT", "VIA", "PAD", "STRING", "FILL", "POUR"}:
+                project.pcb_primitive_groups.add(doc_group)
+            if kind in {"LINE", "POLY", "ARC", "RECT"} and _to_int(inner.get("layerId", inner.get("layer"))) == 11:
+                project.board_outline_segments.extend(_outline_segments(kind, inner, doc_group))
+                continue
 
         if rec_type in {"COMPONENT", "SCH_COMPONENT", "PART"}:
             if rec_type == "PART" and "designator" not in inner and "name" not in inner and "title" in inner:
@@ -799,10 +869,15 @@ def _apply_document_records(
             for ak, av in raw_attrs.items():
                 _apply_attr_to_component(comp, ak, av)
 
+            if doc_kind == "pcb":
+                comp.pcb_group = doc_group
+                comp.has_pcb_pos = all(math.isfinite(_to_float(inner.get(key), math.nan)) for key in ("x", "y"))
+                comp.pcb_x, comp.pcb_y = comp.x, comp.y
+
             if doc_kind == "pcb" and rec_id:
                 angle = _to_float(_first_not_none(inner.get("angle"), inner.get("rotation"), default=0.0))
                 layer_id = _to_int(_first_not_none(inner.get("layerId"), default=1), default=1)
-                ctx.pcb_comp_angle[rec_id] = (angle, layer_id)
+                ctx.pcb_comp_angle[doc_group, rec_id] = (angle, layer_id)
 
             doc_comps.append(comp)
             if rec_id:
@@ -837,7 +912,7 @@ def _apply_document_records(
             raw_layer = _first_not_none(inner.get("layerId"), inner.get("layer"), default=1)
             layer_id = _to_int(raw_layer, default=1)
             ctx.layer_ids_seen.add(layer_id)
-            if rec_type == "LINE" and not _is_copper_layer(layer_id):
+            if not _is_copper_layer(layer_id):
                 continue
 
             net_name = str(_first_not_none(inner.get("netName"), inner.get("net"), default="")).strip()
@@ -849,15 +924,13 @@ def _apply_document_records(
             )
             width_mil = _to_float(raw_width, default=10.0)
 
+            coords = _line_points(inner)
+            start_x, start_y, end_x, end_y = coords or (0.0, 0.0, 0.0, 0.0)
             raw_length = _first_not_none(inner.get("lengthMil"), inner.get("length_mil"), inner.get("length"))
             if raw_length is not None:
                 length_mil = _to_float(raw_length, 0.0)
-            elif all(k in inner for k in ("startX", "startY", "endX", "endY")):
-                dx = _to_float(inner.get("endX")) - _to_float(inner.get("startX"))
-                dy = _to_float(inner.get("endY")) - _to_float(inner.get("startY"))
-                length_mil = round(math.hypot(dx, dy), 3)
             else:
-                length_mil = 0.0
+                length_mil = round(math.hypot(end_x - start_x, end_y - start_y), 3)
 
             project.tracks.append(
                 Track(
@@ -867,6 +940,9 @@ def _apply_document_records(
                     width_mil=width_mil,
                     length_mil=length_mil,
                     is_power=bool(inner.get("isPower", False)) or is_power_net(net_name),
+                    start_x=start_x, start_y=start_y, end_x=end_x, end_y=end_y,
+                    has_geometry=coords is not None and doc_kind == "pcb",
+                    pcb_group=doc_group,
                 )
             )
 
@@ -916,6 +992,10 @@ def _apply_document_records(
                     height_mil=_to_float(_first_not_none(default_pad.get("height"), inner.get("height"), default=0.0)),
                     hole_width_mil=_to_float(_first_not_none(hole.get("width"), inner.get("holeDiameter"), default=0.0)),
                     parent_id=str(inner.get("parentId") or inner.get("componentId") or ""),
+                    pad_type=str(default_pad.get("padType") or inner.get("padType") or "").upper(),
+                    angle_deg=_to_float(inner.get("padAngle", inner.get("angle"))),
+                    radius_mil=_to_float(default_pad.get("radius")),
+                    pcb_group=doc_group,
                 )
             )
 
@@ -929,7 +1009,7 @@ def _apply_document_records(
                 if isinstance(parts, list) and len(parts) >= 3:
                     comp_ref = str(parts[1]).strip()
                     pin = str(parts[2]).strip()
-                    ctx.pending_pad_nets.append((comp_ref, pin, pad_net, source_name))
+                    ctx.pending_pad_nets.append((comp_ref, pin, pad_net, source_name, doc_group))
 
         elif rec_type == "NET":
             net_name = ""
@@ -995,10 +1075,8 @@ def _apply_document_records(
                 rules.min_annular_ring_mil = _to_float(inner["minAnnularRingMil"], rules.min_annular_ring_mil)
             if "boardLayers" in inner:
                 rules.board_layers = _to_int(inner["boardLayers"], rules.board_layers)
-            if "boardWidthMm" in inner:
-                rules.board_width_mm = _to_float(inner["boardWidthMm"], rules.board_width_mm)
-            if "boardHeightMm" in inner:
-                rules.board_height_mm = _to_float(inner["boardHeightMm"], rules.board_height_mm)
+            rules.board_width_mm = _to_float(inner.get("boardWidthMm", inner.get("board_width_mm")), rules.board_width_mm)
+            rules.board_height_mm = _to_float(inner.get("boardHeightMm", inner.get("board_height_mm")), rules.board_height_mm)
             if "pcbTitle" in inner:
                 project.pcb_title = str(inner["pcbTitle"])
             if "silkscreenOnPadCount" in inner:
@@ -1155,9 +1233,9 @@ def _enrich_component_from_libraries(comp: Component, ctx: _ParseContext) -> Non
 
 def _instantiate_footprint_pads(project: ProjectData, ctx: _ParseContext) -> None:
     """Transform embedded FOOTPRINT local pads into board coordinates for placed PCB components."""
-    existing_parent_ids = {p.parent_id for p in project.pads if p.parent_id}
+    existing_parent_ids = {(pad.pcb_group, pad.parent_id) for pad in project.pads if pad.parent_id}
     for comp in ctx.pcb_components:
-        if not comp.instance_id or comp.instance_id in existing_parent_ids:
+        if not comp.instance_id or (comp.pcb_group, comp.instance_id) in existing_parent_ids:
             continue
         fp_uuid = str(comp.attributes.get("Footprint") or "").strip()
         if fp_uuid not in ctx.footprints_by_uuid:
@@ -1168,13 +1246,13 @@ def _instantiate_footprint_pads(project: ProjectData, ctx: _ParseContext) -> Non
         if not fp or not fp.local_pads:
             continue
 
-        angle_deg, comp_layer = ctx.pcb_comp_angle.get(comp.instance_id, (0.0, 1))
+        angle_deg, comp_layer = ctx.pcb_comp_angle.get((comp.pcb_group, comp.instance_id), (0.0, 1))
         rad = math.radians(angle_deg)
         cos_a, sin_a = math.cos(rad), math.sin(rad)
 
         for lp in fp.local_pads:
-            lx = -lp.center_x if comp_layer == 2 else lp.center_x
-            ly = lp.center_y
+            lx = lp.center_x
+            ly = -lp.center_y if comp_layer == 2 else lp.center_y
             bx = comp.x + (lx * cos_a - ly * sin_a)
             by = comp.y + (lx * sin_a + ly * cos_a)
             pad_layer = lp.layer_id
@@ -1193,6 +1271,10 @@ def _instantiate_footprint_pads(project: ProjectData, ctx: _ParseContext) -> Non
                     hole_width_mil=lp.hole_width_mil,
                     parent_id=comp.instance_id,
                     designator=comp.designator,
+                    pad_type=lp.pad_type,
+                    angle_deg=angle_deg + (-lp.angle_deg if comp_layer == 2 else lp.angle_deg),
+                    radius_mil=lp.radius_mil,
+                    pcb_group=comp.pcb_group,
                 )
             )
 
@@ -1262,9 +1344,12 @@ def _finalize_project(project: ProjectData, ctx: _ParseContext) -> None:
         project.format_dialect = "v3_log"
 
     # Resolve PAD_NET component instance IDs -> real designators
-    for comp_ref, pin, pad_net, sheet in ctx.pending_pad_nets:
-        comp = ctx.pcb_comp_by_id.get(comp_ref) or ctx.sch_comp_by_id.get(comp_ref)
+    by_instance = {(comp.pcb_group, comp.instance_id): comp for comp in ctx.pcb_components}
+    pad_nets = {}
+    for comp_ref, pin, pad_net, sheet, group in ctx.pending_pad_nets:
+        comp = by_instance.get((group, comp_ref)) or ctx.sch_comp_by_id.get(comp_ref)
         designator = comp.designator if comp is not None else comp_ref
+        pad_nets[group, comp_ref, pin] = pad_net
         _add_net_conn(project, ctx, pad_net, designator, pin=pin, sheet=sheet)
 
     # Instantiate board-space footprint pads for real V3 boards
@@ -1272,8 +1357,11 @@ def _finalize_project(project: ProjectData, ctx: _ParseContext) -> None:
 
     # Link explicit PCB pad parent designators & emit pad net connections
     for pad in project.pads:
-        if not pad.designator and pad.parent_id and pad.parent_id in ctx.pcb_comp_by_id:
-            pad.designator = ctx.pcb_comp_by_id[pad.parent_id].designator
+        parent = by_instance.get((pad.pcb_group, pad.parent_id))
+        if not pad.designator and pad.parent_id and parent:
+            pad.designator = parent.designator
+        if pad.parent_id:
+            pad.net_name = pad_nets.get((pad.pcb_group, pad.parent_id, pad.num), pad.net_name)
         if pad.net_name and pad.designator:
             _add_net_conn(project, ctx, pad.net_name, pad.designator, pin=pad.num, sheet="pcb")
 
@@ -1326,6 +1414,12 @@ def _finalize_project(project: ProjectData, ctx: _ParseContext) -> None:
                     sc.value = pc.value
                 if not sc.lcsc_part and pc.lcsc_part:
                     sc.lcsc_part = pc.lcsc_part
+                sc.pcb_x, sc.pcb_y = pc.pcb_x, pc.pcb_y
+                sc.has_pcb_pos = pc.has_pcb_pos
+                sc.pcb_group = pc.pcb_group
+                for key, value in pc.attributes.items():
+                    if is_ignore_attribute(key):
+                        sc.attributes[key] = f"{sc.attributes[key]},{value}" if key in sc.attributes else value
                 sc.source_doc = "merged"
             project.components.append(sc)
         for pc in ctx.pcb_components:
@@ -1555,6 +1649,18 @@ def _load_epro_archive(path: Path) -> ProjectData:
     return project
 
 
+def project_directory(path: Path) -> Path:
+    """Resolve the project root for a directory, index, archive or nested EDA document."""
+    if path.is_dir():
+        return path
+    if path.suffix.lower() in DESIGN_FILE_EXTS:
+        for directory in path.resolve().parents:
+            if directory.suffix.lower() == ".eprj3" or any(directory.glob("*.eprj3")):
+                return directory
+        raise ProjectParseError(f"未找到包含 {path} 的 .eprj3 工程。")
+    return path.parent
+
+
 def load_project(target: str | Path) -> ProjectData:
     """Load an EasyEDA Pro project from a `.eprj3` directory or `.epro`/`.epro2`/`.zip` archive."""
     path = Path(target)
@@ -1565,8 +1671,8 @@ def load_project(target: str | Path) -> ProjectData:
         return _load_eprj3_dir(path)
 
     if path.is_file():
-        if path.suffix.lower() == ".eprj3":
-            return _load_eprj3_dir(path.parent)
+        if path.suffix.lower() == ".eprj3" or path.suffix.lower() in DESIGN_FILE_EXTS:
+            return _load_eprj3_dir(project_directory(path))
         if path.suffix.lower() in {".epro", ".epro2", ".zip"}:
             return _load_epro_archive(path)
         raise ProjectParseError(

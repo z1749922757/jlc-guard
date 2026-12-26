@@ -6,6 +6,18 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 
+def _legacy_record(record: Any, *internal: str) -> dict[str, Any]:
+    """Keep audit-only PCB geometry out of the original serialized model schema."""
+    values = asdict(record)
+    for key in internal:
+        del values[key]
+    return values
+
+
+def is_ignore_attribute(key: str) -> bool:
+    return key.strip().lower().replace("-", "_").replace(":", "_") == "jlc_guard_ignore"
+
+
 @dataclass
 class Component:
     designator: str
@@ -26,9 +38,13 @@ class Component:
     doc_group: str = ""  # schematic folder or pcb file name for per-board scoping
     add_into_bom: bool = True
     convert_to_pcb: bool = True
+    pcb_x: float = 0.0
+    pcb_y: float = 0.0
+    has_pcb_pos: bool = False
+    pcb_group: str = ""
 
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        return _legacy_record(self, "pcb_x", "pcb_y", "has_pcb_pos", "pcb_group")
 
 
 @dataclass
@@ -50,9 +66,25 @@ class Track:
     width_mil: float = 10.0
     length_mil: float = 0.0
     is_power: bool = False
+    start_x: float = 0.0
+    start_y: float = 0.0
+    end_x: float = 0.0
+    end_y: float = 0.0
+    has_geometry: bool = False
+    pcb_group: str = ""
 
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        return _legacy_record(self, "start_x", "start_y", "end_x", "end_y", "has_geometry", "pcb_group")
+
+
+@dataclass
+class BoardOutlineSegment:
+    start_x: float
+    start_y: float
+    end_x: float
+    end_y: float
+    sweep_deg: float = 0.0
+    pcb_group: str = ""
 
 
 @dataclass
@@ -81,9 +113,13 @@ class Pad:
     hole_width_mil: float = 0.0
     parent_id: str = ""
     designator: str = ""
+    pad_type: str = ""
+    angle_deg: float = 0.0
+    radius_mil: float = 0.0
+    pcb_group: str = ""
 
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        return _legacy_record(self, "pad_type", "angle_deg", "radius_mil", "pcb_group")
 
 
 @dataclass
@@ -154,6 +190,8 @@ class ProjectData:
     has_pcb: bool = False
     format_dialect: str = "v3_log"  # "v3_log" | "v2_array" | "mixed"
     ticket_deletions: int = 0
+    board_outline_segments: list[BoardOutlineSegment] = field(default_factory=list)
+    pcb_primitive_groups: set[str] = field(default_factory=set)
 
     def to_dict(self) -> dict[str, Any]:
         return {

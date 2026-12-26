@@ -214,11 +214,12 @@ def build_case2_buck_v1_and_v2() -> None:
         pad_rec("p_v1_2", 61, "pc_c1", "VIN", "1", 1800, 1000),
         pad_rec("p_v1_3", 62, "pc_l1", "5V", "2", 1400, 1000),
         pad_rec("p_v1_4", 63, "pc_r1", "5V", "1", 2200, 1000),
-        pad_rec("p_v1_5", 64, "pc_u1", "GND", "7", 1080, 1000),
+        pad_rec("p_v1_5", 64, "pc_u1", "GND", "7", 1080, 920),
         pad_rec("p_v1_6", 65, "pc_c1", "GND", "2", 1880, 1000),
         track_rec("t1", 70, "VIN", 1, 1000, 1000, 1300, 1000, 8.0),
         track_rec("t2", 71, "5V", 1, 1400, 1000, 1750, 1000, 10.0),
         via_rec("v1", 72, "GND", 1500, 1200, 10.0, 20.0),
+        rec("POLY", "outline", 74, {"layerId": 11, "width": 4, "path": ["R", 800, 1400, 2100, 700, 0, 0]}),
     ]
     write_eprj3(EXAMPLES / "case2_power_buck_v1", "Power_Buck_V1", sch_v1, pcb_v1)
 
@@ -242,7 +243,7 @@ def build_case2_buck_v1_and_v2() -> None:
         pad_rec("p_v2_3", 62, "pc_l1", "5V", "2", 1400, 1000),
         pad_rec("p_v2_4", 63, "pc_r1", "5V", "1", 2200, 1000),
         pad_rec("p_v2_5", 64, "pc_c2", "5V", "1", 2600, 1000),
-        pad_rec("p_v2_6", 65, "pc_u1", "GND", "7", 1080, 1000),
+        pad_rec("p_v2_6", 65, "pc_u1", "GND", "7", 1080, 920),
         pad_rec("p_v2_7", 66, "pc_c1", "GND", "2", 1880, 1000),
         pad_rec("p_v2_8", 67, "pc_c2", "GND", "2", 2680, 1000),
         pad_rec("p_v2_9", 68, "pc_u1", "PG", "5", 1080, 1080),
@@ -251,6 +252,7 @@ def build_case2_buck_v1_and_v2() -> None:
         track_rec("t2", 71, "5V", 1, 1400, 1000, 1720, 1000, 30.0),
         via_rec("v1", 72, "GND", 1500, 1200, 12.0, 24.0),
         via_rec("v2", 73, "GND", 1600, 1200, 12.0, 24.0),
+        rec("POLY", "outline", 74, {"layerId": 11, "width": 4, "path": ["R", 800, 1400, 2100, 700, 0, 0]}),
     ]
     write_eprj3(EXAMPLES / "case2_power_buck_v2", "Power_Buck_V2", sch_v2, pcb_v2)
 
@@ -279,19 +281,20 @@ def build_case3_sensor_clean() -> None:
         pad_rec("p_r1_1", 72, "pc_r1", "3V3", "1", 1600, 1000, 30, 30, 1),
         pad_rec("p_r2_1", 73, "pc_r2", "3V3", "1", 1900, 1000, 30, 30, 1),
         pad_rec("p_j1_1", 74, "pc_j1", "3V3", "1", 2200, 1000, 30, 30, 1),
-        pad_rec("p_u1_vss", 75, "pc_u1", "GND", "VSS", 1060, 1000, 30, 30, 1),
-        pad_rec("p_c1_2", 76, "pc_c1", "GND", "2", 1360, 1000, 30, 30, 1),
-        pad_rec("p_j1_4", 77, "pc_j1", "GND", "4", 2260, 1000, 30, 30, 1),
+        pad_rec("p_u1_vss", 75, "pc_u1", "GND", "VSS", 1060, 1060, 30, 30, 1),
+        pad_rec("p_c1_2", 76, "pc_c1", "GND", "2", 1360, 1060, 30, 30, 1),
+        pad_rec("p_j1_4", 77, "pc_j1", "GND", "4", 2260, 1060, 30, 30, 1),
         pad_rec("p_u1_sda", 78, "pc_u1", "SDA", "SDA", 1000, 940, 30, 30, 1),
-        pad_rec("p_r1_2", 79, "pc_r1", "SDA", "2", 1660, 1000, 30, 30, 1),
+        pad_rec("p_r1_2", 79, "pc_r1", "SDA", "2", 1660, 940, 30, 30, 1),
         pad_rec("p_j1_2", 80, "pc_j1", "SDA", "2", 2200, 940, 30, 30, 1),
-        pad_rec("p_u1_scl", 81, "pc_u1", "SCL", "SCL", 1060, 940, 30, 30, 1),
-        pad_rec("p_r2_2", 82, "pc_r2", "SCL", "2", 1960, 1000, 30, 30, 1),
-        pad_rec("p_j1_3", 83, "pc_j1", "SCL", "3", 2260, 940, 30, 30, 1),
+        pad_rec("p_u1_scl", 81, "pc_u1", "SCL", "SCL", 1060, 880, 30, 30, 1),
+        pad_rec("p_r2_2", 82, "pc_r2", "SCL", "2", 1960, 880, 30, 30, 1),
+        pad_rec("p_j1_3", 83, "pc_j1", "SCL", "3", 2260, 880, 30, 30, 1),
         track_rec("t1", 90, "3V3", 1, 1000, 1000, 2200, 1000, 16.0),
         track_rec("t2", 91, "SDA", 1, 1000, 940, 2200, 940, 8.0),
-        track_rec("t3", 92, "SCL", 1, 1060, 940, 2260, 940, 8.0),
-        via_rec("v1", 93, "GND", 1360, 900, 12.0, 24.0),
+        track_rec("t3", 92, "SCL", 1, 1060, 880, 2260, 880, 8.0),
+        via_rec("v1", 93, "GND", 1360, 1060, 12.0, 24.0),
+        rec("POLY", "outline", 94, {"layerId": 11, "width": 4, "path": ["R", 800, 1400, 2000, 700, 0, 0]}),
     ]
     write_eprj3(EXAMPLES / "case3_sensor_clean", "SHT40_Sensor_Clean", sch, pcb)
 
@@ -330,10 +333,11 @@ def build_case5_v2_legacy_epro() -> None:
         json.dumps(["ATTR", "pa2", "pc2", 3, "Designator", "C1", 1400, 1200, True, 40]),
         json.dumps(["PAD", "p1", "pc1", "5V", 1, "8", 1000, 1000, 40, 40]),
         json.dumps(["PAD", "p2", "pc2", "5V", 1, "1", 1400, 1000, 40, 40]),
-        json.dumps(["PAD", "p3", "pc1", "GND", 1, "4", 1060, 1000, 40, 40]),
+        json.dumps(["PAD", "p3", "pc1", "GND", 1, "4", 1060, 940, 40, 40]),
         json.dumps(["PAD", "p4", "pc2", "GND", 1, "2", 1460, 1000, 40, 40]),
         json.dumps(["LINE", "l1", "5V", 1, 1000, 1000, 1400, 1000, 16.0]),
         json.dumps(["VIA", "v1", "GND", 1460, 900, 12.0, 24.0]),
+        json.dumps(["POLY", "outline", 0, "", 11, 4, ["R", 800, 1400, 1000, 700, 0, 0], 1]),
     ]
     epro_path = EXAMPLES / "case5_v2_legacy.epro"
     with zipfile.ZipFile(epro_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
