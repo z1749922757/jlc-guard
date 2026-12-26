@@ -1,0 +1,52 @@
+# 复制到工程根目录（.eprj3 索引或归档包所在目录），命名为 jlc-guard.toml。
+# 或使用 jlc-guard audit <工程> --config examples/jlc-guard.example.toml。
+# standard = 嘉立创标准工艺；high_precision = 嘉立创高精度工艺。
+# --profile 优先于此处的选择，下面单项阈值始终优先于档位。
+profile = "standard"
+
+[design_rules]
+# 默认沿用工艺档位；按需取消注释。长度单位 mil（1 mil = 0.0254 mm）。
+# min_track_width_mil = 5.0
+# min_power_track_width_mil = 12.0
+# min_clearance_mil = 5.0
+# min_via_drill_mil = 11.81
+# min_via_diameter_mil = 19.69
+# min_annular_ring_mil = 3.94
+
+[ipc2221]
+# IPC-2221 估算使用的铜厚及允许温升，仅检查明确配置电流的网络。
+copper_oz = 1.0
+temp_rise_c = 10.0
+
+[sipi]
+max_diff_pair_skew_mil = 50.0
+max_crystal_cap_distance_mm = 8.0
+max_crystal_ic_distance_mm = 15.0
+
+[net_classes.usb_power]
+# 不区分大小写的 glob；多个类别命中时，取最严格的线宽要求。
+patterns = ["*5V*", "VBUS"]
+min_width_mil = 15.0
+current_a = 1.0
+# 可单独覆盖本类的铜厚和温升。
+# copper_oz = 2.0
+# temp_rise_c = 15.0
+
+[net_currents]
+# 精确网络名优先于类别 current_a，单位 A。包含特殊字符时请加引号。
+VBUS = 1.5
+"+12V" = 2.0
+
+[[diff_pairs]]
+# 可定义非标准命名，或覆盖自动识别的同一对；省略 max_skew_mil 则用全局值。
+positive = "USB_DP"
+negative = "USB_DM"
+max_skew_mil = 25.0
+
+# rule_id 必须是已知规则编号或 *。target 不区分大小写，支持 glob，省略表示所有目标。
+# 也可为器件增加 jlc_guard_ignore 属性：值为逗号、分号或空白分隔的规则编号，或 *。
+# 豁免项不扣分、不进入修复计划，仍会在报告中列出。
+# [[waivers]]
+# rule_id = "JLC-BOM-001"
+# target = "J_DEBUG*"
+# reason = "调试连接器由实验室手工焊接"
