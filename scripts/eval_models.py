@@ -34,7 +34,7 @@ from jlc_guard.rules import run_audit  # noqa: E402
 DEFAULT_TASKS: list[dict[str, Any]] = [
     {
         "id": "T1_esp32_defects",
-        "title": "ESP32 缺陷工程全量审查（12条规则 / 含重复位号、未放置器件与DFM红线）",
+        "title": "ESP32 缺陷工程全量审查（20条规则 / 含重复位号、未放置器件与DFM红线）",
         "project": "examples/case1_esp32_iot_defects",
         "baseline": None,
         "max_steps": 5,

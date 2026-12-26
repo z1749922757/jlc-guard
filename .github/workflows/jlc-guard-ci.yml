@@ -27,7 +27,9 @@ jobs:
         env:
           PYTHONPATH: src
         run: |
+          python -m jlc_guard rules --format json --output artifacts/rules_catalog.json
           python -m jlc_guard audit examples/case3_sensor_clean --strict --format html --output artifacts/case3_report.html
+          python -m jlc_guard audit examples/case3_sensor_clean --profile high_precision --strict --format json --output artifacts/case3_high_precision.json
           python -m jlc_guard audit examples/case5_v2_legacy.epro --strict --format md --output artifacts/case5_v2_report.md
           python -m jlc_guard audit tests/fixtures/real/LED-Board --strict --format html --output artifacts/real_led_board.html
           python -m jlc_guard audit tests/fixtures/real/esphome_weather.epro2 --format html --output artifacts/real_esphome_weather.html

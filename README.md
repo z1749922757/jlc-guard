@@ -17,13 +17,15 @@
    - 自动比对 `SCH` 与 `PCB` 位号，识别真实**未放置器件**（`JLC-ERC-003`）。
    - 计算 PCB 焊盘（`PAD`）与丝印层 `STRING/ATTR` 的真实包围盒重叠（`JLC-DFM-005`）。
    - 仅统计铜层走线（过滤丝印/机械层图形线），严格保留 `0` 线宽 / `0` 孔径等异常值。
-3. **12 条 ERC / DFM / BOM / SI-PI 精准规则**：
+3. **20 条 ERC / DFM / BOM / SI-PI / QUALITY 规则**（`jlc-guard rules` 可查看完整清单）：
    - `JLC-ERC-001`：按原理图/PCB 独立检测重复位号
    - `JLC-ERC-002`：悬空单节点网络（按 `(designator, pin)` 去重，排除测试点/NC）
    - `JLC-ERC-003`：真实原理图 ↔ PCB 未放置器件
    - `JLC-BOM-001/002/003`：LCSC 料号缺失/异常与缺失封装（自动排除 `TP/H/MH/FID` 及 `Add into BOM=false` 非贴片件）
    - `JLC-SIPI-001`：IC 电源去耦电容检查（要求跨接至 GND 且容值 >= 10nF，过滤 10pF 等高频小电容）
+   - `JLC-SIPI-002~004`：IPC-2221 载流线宽估算、差分走线总长差、晶振与负载电容/主控的 PCB 距离
    - `JLC-DFM-001~005`：最小线宽、电源线宽、过孔钻孔、过孔焊环、真实丝印上焊盘
+   - `JLC-DFM-006~009`：异网走线间距、走线到焊盘间距、板框闭合与网络类别最小线宽
    - `JLC-QUA-001`：BOM 器件标称值完整性检查
 4. **语义级 Git Diff**：精确输出器件增删改、重复位号变化、网络与引脚连接变化、按图元 ID 追踪的走线/过孔属性修改、设计规则变化与 PCB 指标对比。
 5. **多步 Tool-Calling AI Agent（零幻觉 + 优雅降级）**：
@@ -41,7 +43,7 @@
 
 ## 快速开始
 
-要求：**Python >= 3.10**（零第三方依赖）。
+要求：**Python >= 3.10**，无强制第三方依赖。Python 3.11+ 使用标准库 `tomllib`；仅在 Python 3.10 读取 TOML 时需安装 `tomli`（`pip install -e ".[toml]"`）。
 
 ```powershell
 cd jlc-guard
@@ -55,6 +57,22 @@ python -m jlc_guard doctor
 pip install -e .
 jlc-guard doctor
 ```
+
+## v0.5 工艺档位与豁免
+
+将[示例配置](examples/jlc-guard.example.toml)复制为工程根目录的 `jlc-guard.toml`（归档包放在同级目录）。`audit`、`fix-plan` 和 `agent` 共用下列参数，MCP 对应 `config_path`、`profile`。
+
+```powershell
+jlc-guard rules --format json
+jlc-guard audit examples/case3_sensor_clean --profile high_precision --strict
+jlc-guard fix-plan examples/case1_esp32_iot_defects --config examples/jlc-guard.example.toml
+```
+
+- `--config` 替代自动发现的文件。未选档位时保留工程内置设计规则，缺省为 `standard`。显式 `--profile` 优先于文件的 `profile`；`[design_rules]` 的单项阈值最后生效。
+- `standard`（标准工艺）/ `high_precision`（高精度工艺）的默认线宽和间距分别是 5 / 3.5 mil。`[net_classes.<名称>]` 按不区分大小写的 glob 匹配；重叠时取最严格的线宽要求。`[net_currents]` 精确网络电流优先于类别电流。
+- 差分对按板比较两网已布走线总长；`[[diff_pairs]]` 可指定其他名称或覆盖自动配对阈值。晶振只检查有 PCB 坐标及网络连接的器件。板框端点允许 2 mil 误差；无板框图元时可用正的板宽、板高声明。
+- `[[waivers]]` 的 `rule_id` 必须是已知规则编号或 `*`，可选的 `target` 按不区分大小写的 glob 匹配。器件属性 `jlc_guard_ignore`、`JLC-GUARD-IGNORE`、`jlc-guard:ignore` 接受逗号、分号或空白分隔的规则编号或 `*`。豁免项不计分、不阻断严格模式、不生成修复动作；在报告与 JSON 的 `metrics.waived_findings` 中可追溯。
+- 这些检查不替代 EDA 的完整 DRC。铜间距仅检查有坐标及网络的直线段与圆形、矩形或圆角焊盘，不覆盖铺铜、异形多边形焊盘或过孔间距。
 
 ---
 

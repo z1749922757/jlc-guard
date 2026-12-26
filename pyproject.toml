@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "jlc-guard"
-version = "0.4.1"
+version = "0.5.0"
 description = "面向嘉立创EDA专业版的 AI 硬件质检、语义 Diff、安全修复与 MCP 闭环 Agent"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -16,6 +16,9 @@ classifiers = [
     "Operating System :: OS Independent",
     "Topic :: Scientific/Engineering :: Electronic Design Automation (EDA)",
 ]
+
+[project.optional-dependencies]
+toml = ["tomli>=1.1; python_version < '3.11'"]
 
 [project.scripts]
 jlc-guard = "jlc_guard.cli:main"

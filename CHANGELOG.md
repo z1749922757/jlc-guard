@@ -4,7 +4,17 @@
 
 ## [Unreleased]
 
-- 准备进入 v0.5 规则扩展与可配置工艺档位（`jlc-guard.toml`）
+- 准备进入 v0.6 Git / PR / CI 深度集成（SARIF 输出、可复用 GitHub Action、`pre-commit` 钩子与基线增量模式）
+
+## [0.5.0] - 2026-12-26
+
+> 完成路线图 `v0.5` 里程碑：20 条审查规则扩展、可配置嘉立创工艺档位（`jlc-guard.toml`）与可追溯豁免机制。
+
+- 新增 7 条 DFM / SI-PI 确定性规则（总计 **20 条**，新增 `jlc-guard rules` 规则目录命令与 [src/jlc_guard/rule_catalog.py](src/jlc_guard/rule_catalog.py)）：异网走线间距（`JLC-DFM-006`）、走线到旋转圆角焊盘间距（`JLC-DFM-007`，含中位数分割包围盒空间索引 [src/jlc_guard/geometry.py](src/jlc_guard/geometry.py)）、板框闭合轮廓与面积检查（`JLC-DFM-008`）、网络类别最小线宽（`JLC-DFM-009`）、IPC-2221 载流最小线宽估算（`JLC-SIPI-002`）、差分对长度匹配（`JLC-SIPI-003`）及晶振与负载电容/主控芯片 PCB 就近布局检查（`JLC-SIPI-004`）
+- 新增 TOML 配置与工艺档位系统 [src/jlc_guard/config.py](src/jlc_guard/config.py) 及示例配置 [examples/jlc-guard.example.toml](examples/jlc-guard.example.toml)：内置嘉立创 `standard`（标准工艺）与 `high_precision`（高精度工艺）两档默认阈值，支持 `[net_classes.*]`、`[net_currents]`、`[[diff_pairs]]` 与 `[[waivers]]` 严格 Schema 校验；CLI（`audit` / `fix-plan` / `agent`）、MCP Server 及修复闭环重审全面打通 `--config` 与 `--profile`
+- 新增双源可追溯规则豁免机制：支持 `jlc-guard.toml` `[[waivers]]`（含规则编号校验与大小写不敏感 glob）及器件属性 `jlc_guard_ignore`（支持逗号/分号/空白分隔），豁免项不扣分、不生成修复动作，并在 JSON / Markdown / HTML 报告中单独列出
+- 增强 V2/V3 几何解析器：提取走线起止坐标与多板分组、支持 `LINE` / `POLY` / `ARC` / `RECT` 板框路径解码、保留合并器件的真实 PCB 布局坐标、修正底面封装焊盘 Y 轴镜像并关联 `PAD_NET`；同步刷新构造样例中的板框与铜皮间距
+- 新增 43 项 v0.5 单元与集成测试 [tests/test_v05_rules.py](tests/test_v05_rules.py)（覆盖全部 20 条规则正/反例、4 个真实开源工程双档位零新增误报、IPC-2221 计算与豁免策略，全量 **68 项测试**通过）
 
 ## [0.4.1] - 2026-12-25
 
