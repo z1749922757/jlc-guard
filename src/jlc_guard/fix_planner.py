@@ -68,7 +68,12 @@ def _build_action(index: int, finding: Finding) -> FixAction:
 
     if rule_id == "JLC-DFM-003":
         limit = float(finding.evidence.get("limit_mil") or 12.0)
-        diameter = float(max(round(limit + 8.0, 2), finding.evidence.get("diameter_mil") or 24.0))
+        current = float(finding.evidence.get("diameter_mil") or 0.0)
+        recommended = finding.evidence.get("recommended_diameter_mil")
+        if recommended is None:
+            diameter = max(round(limit + 8.0, 2), current or 24.0)
+        else:
+            diameter = max(current, float(recommended))
         js = (
             f"// Verified against JLCEDA Pro 4.1.140 PCB_PrimitiveVia.modify (unit: mil)\n"
             f"const id = {t_js};\n"
@@ -171,6 +176,8 @@ def generate_fix_plan(audit: AuditResult) -> dict[str, Any]:
         "project_name": audit.project_name,
         "source_path": audit.source_path,
         "score_before": audit.score,
+        "audit_settings": {key: audit.metrics[key] for key in ("profile", "config_path", "rule_count", "waived_count", "waived_findings")
+                           if key in audit.metrics},
         "total_actions": len(actions),
         "automatable_actions": sum(1 for a in actions if a.automatable),
         "risk_breakdown": {
@@ -399,6 +406,8 @@ def apply_fix_plan(
     recheck: bool = True,
     strict: bool = False,
     engine: str = "auto",  # "auto" | "cli" | "source"
+    config_path: str | Path | None = None,
+    profile: str | None = None,
 ) -> dict[str, Any]:
     """Apply automatable JS/V3-log patches with snapshot, official validator gate, and re-audit.
 
@@ -443,7 +452,10 @@ def apply_fix_plan(
         except SnapshotError as exc:
             return {"ok": False, "dry_run": False, "engine": engine, "error": f"创建执行前快照失败: {exc}"}
 
-    before_audit = run_audit(load_project(proj_dir), strict=strict) if (recheck and proj_dir.exists()) else None
+    def re_audit() -> AuditResult:
+        return run_audit(load_project(proj_dir), strict=strict, config_path=config_path, profile=profile)
+
+    before_audit = re_audit() if (recheck and proj_dir.exists()) else None
     before_fp = _pcb_disk_fingerprint(proj_dir) if proj_dir.is_dir() else {}
 
     used_engine = engine
@@ -585,7 +597,7 @@ def apply_fix_plan(
 
     comparison: dict[str, Any] | None = None
     if recheck and before_audit is not None and proj_dir.exists():
-        after_audit = run_audit(load_project(proj_dir), strict=strict)
+        after_audit = re_audit()
         before_sigs = {_finding_sig(f) for f in before_audit.findings}
         after_sigs = {_finding_sig(f) for f in after_audit.findings}
         resolved = sorted(before_sigs - after_sigs)
@@ -630,6 +642,17 @@ def apply_fix_plan(
     }
 
 
+def render_audit_settings_markdown(metrics: dict[str, Any]) -> str:
+    if "profile" not in metrics:
+        return ""
+    lines = [f"- 工艺档位：`{metrics['profile']}` / 配置文件：`{metrics.get('config_path') or '内置默认'}` / "
+             f"规则数：{metrics['rule_count']} / 已豁免：{metrics['waived_count']}"]
+    for finding in metrics.get("waived_findings", []):
+        reason = " ".join(finding["reason"].splitlines()) or "未注明原因"
+        lines.append(f"- 已豁免 `{finding['rule_id']}` · `{finding['target']}`（{finding['source']}）：{reason}")
+    return "\n".join(lines)
+
+
 def render_fix_plan_markdown(plan: dict[str, Any]) -> str:
     """Render the fix plan and acceptance checklist as Chinese Markdown."""
     lines = [
@@ -637,6 +660,7 @@ def render_fix_plan_markdown(plan: dict[str, Any]) -> str:
         "",
         f"- 工程路径：`{plan['source_path']}`",
         f"- 修复前健康分：**{plan['score_before']} / 100**",
+        *render_audit_settings_markdown(plan.get("audit_settings", {})).splitlines(),
         f"- 修复动作总数：**{plan['total_actions']}**（可自动执行 {plan.get('automatable_actions', 0)} / 风险分布：低 {plan['risk_breakdown']['low']} · 中 {plan['risk_breakdown']['medium']} · 高 {plan['risk_breakdown']['high']}）",
         "- 默认模式：`dry-run`（仅生成审查补丁，不直接改写源文件；传 `--apply --auto-open` 或 `--apply --session <id>` 才执行，并自动创建可回滚快照）",
         "",
@@ -674,6 +698,7 @@ def render_apply_report_markdown(plan: dict[str, Any], execution: dict[str, Any]
     lines = [
         f"# 在线修复闭环执行报告：{plan['project_name']}",
         "",
+        *render_audit_settings_markdown(plan.get("audit_settings", {})).splitlines(),
         f"- 执行状态：**{'成功' if execution.get('ok') else '存在失败项'}**",
         f"- 执行引擎：`{execution.get('engine', 'auto')}`",
         f"- 会话 ID：`{execution.get('session_id') or '-'}`（自动打开：{'是' if execution.get('opened_session') else '否'}）",

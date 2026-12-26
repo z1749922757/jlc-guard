@@ -39,8 +39,23 @@ def render_audit_html(
 
     if not rows_html:
         rows_html.append(
-            '<tr><td colspan="6" class="empty">未检测到 ERC / DFM / BOM / SI-PI 异常，当前工程状态优秀！</td></tr>'
+            '<tr><td colspan="6" class="empty">没有待处理的 ERC / DFM / BOM / SI-PI 问题。</td></tr>'
         )
+
+    metrics = audit.metrics
+    waived_block = ""
+    if metrics.get("waived_findings"):
+        waived_rows = "".join(
+            f"<tr><td><code>{html.escape(item['rule_id'])}</code></td><td>{html.escape(item['target'])}</td>"
+            f"<td>{html.escape(item['title'])}</td><td>{html.escape(item['source'])}</td>"
+            f"<td>{html.escape(item['reason'] or '未注明原因')}</td></tr>"
+            for item in metrics["waived_findings"]
+        )
+        waived_block = f"""
+        <section class="card"><h2>已豁免问题（不计分）</h2>
+          <table><thead><tr><th>规则</th><th>目标</th><th>问题</th><th>来源</th><th>原因</th></tr></thead>
+          <tbody>{waived_rows}</tbody></table>
+        </section>"""
 
     cat_counts: dict[str, int] = {}
     for f in audit.findings:
@@ -205,6 +220,7 @@ def render_audit_html(
     <header>
       <div>
         <h1>jlc-guard 工程审查报告 · {html.escape(audit.project_name)}</h1>
+        <div class="meta">工艺档位：<code>{html.escape(metrics.get('profile', 'standard'))}</code> ｜ 配置文件：{html.escape(metrics.get('config_path') or '内置默认')} ｜ 规则数：{metrics.get('rule_count', 0)} ｜ 已豁免：{metrics.get('waived_count', 0)}</div>
         <div class="meta">路径：{html.escape(audit.source_path)} ｜ 格式：<code>.{html.escape(audit.source_format)}</code> / <code>{html.escape(str(audit.metrics.get('format_dialect', 'v3_log')))}</code> ｜ 解析文件：{audit.metrics.get('files_parsed', 0)} 个</div>
       </div>
       <div class="status {status_cls}">{status_text}</div>
@@ -243,6 +259,7 @@ def render_audit_html(
       </table>
     </section>
 
+    {waived_block}
     {acceptance_block}
     {patches_block}
 

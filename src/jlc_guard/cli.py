@@ -9,19 +9,21 @@ from pathlib import Path
 
 from . import __version__
 from .agent import run_agent_review
+from .config import PROFILES, ConfigError
 from .diff_engine import diff_projects, render_diff_markdown
 from .eda_bridge import doctor, list_sessions, search_api_docs, validate_format, verify_patch_apis
 from .fix_planner import (
     apply_fix_plan,
     generate_fix_plan,
     render_apply_report_markdown,
+    render_audit_settings_markdown,
     render_fix_plan_markdown,
 )
 from .llm_providers import list_providers
 from .mcp_server import serve_stdio
 from .parser import ProjectParseError, load_project
 from .report_html import render_audit_html
-from .rules import run_audit
+from .rules import RULE_CATALOG, run_audit
 from .snapshots import SnapshotError, create_snapshot, list_snapshots, rollback_snapshot
 
 
@@ -44,11 +46,12 @@ def _format_audit_markdown(result: dict) -> str:
         f"- 工程路径：`{result['source_path']}`（`.{result['source_format']}` / `{m.get('format_dialect', 'v3_log')}`）",
         f"- 健康分：**{result['score']} / 100**（{'通过' if result['passed'] else '未通过'}）",
         f"- 问题统计：严重 **{s['critical']}** / 警告 **{s['warning']}** / 提示 **{s['info']}**",
+        *render_audit_settings_markdown(m).splitlines(),
         f"- 工程指标：器件 {m['active_component_count']}（BOM {m.get('bom_component_count', m['active_component_count'])}），网络 {m['net_count']}，走线 {m['track_count']}，过孔 {m['via_count']}，焊盘 {m.get('pad_count', 0)}，LCSC 覆盖率 {m['lcsc_coverage_pct']}%",
         "",
     ]
     if not result["findings"]:
-        lines.append("未检测到任何 ERC/DFM/BOM/SI-PI 问题。")
+        lines.append("没有待处理的 ERC/DFM/BOM/SI-PI 问题。")
         return "\n".join(lines) + "\n"
 
     lines.extend(["| 级别 | 规则 | 类别 | 目标 | 问题 | 建议 |", "| --- | --- | --- | --- | --- | --- |"])
@@ -102,6 +105,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_audit.add_argument("--strict", action="store_true", help="严格模式：警告也返回非零退出码")
     p_audit.add_argument("--format", choices=["json", "md", "html"], default="md", help="输出格式")
     p_audit.add_argument("--output", help="输出文件路径（不指定则打印到 stdout）")
+
+    p_rules = sub.add_parser("rules", help="列出全部审查规则")
+    p_rules.add_argument("--format", choices=["json", "md"], default="md", help="输出格式")
+    p_rules.add_argument("--output", help="输出文件路径")
 
     # diff
     p_diff = sub.add_parser("diff", help="语义级对比两个工程版本")
@@ -160,6 +167,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_agent.add_argument("--format", choices=["json", "md", "html"], default="md", help="输出格式")
     p_agent.add_argument("--output", help="输出文件路径")
 
+    for command in (p_audit, p_fix, p_agent):
+        command.add_argument("--config", help="指定 TOML 配置文件（默认查找工程目录下的 jlc-guard.toml）")
+        command.add_argument("--profile", choices=tuple(PROFILES), help="覆盖配置中的工艺档位")
+
     # mcp
     sub.add_parser("mcp", help="以标准 MCP Server (stdio JSON-RPC 2.0) 模式启动")
 
@@ -194,9 +205,21 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(res, ensure_ascii=False, indent=2))
             return 0 if res.get("ok") else 1
 
+        if args.command == "rules":
+            catalog = list(RULE_CATALOG.values())
+            if args.format == "json":
+                text = json.dumps(catalog, ensure_ascii=False, indent=2)
+            else:
+                lines = [f"# 审查规则（{len(catalog)} 条）", "", "| 规则 | 类别 | 级别 | 标题 |", "| --- | --- | --- | --- |"]
+                lines.extend(f"| `{rule['rule_id']}` | {rule['category']} | {rule['severity']} | {rule['title']} |"
+                             for rule in catalog)
+                text = "\n".join(lines) + "\n"
+            _write_output(text, args.output)
+            return 0
+
         if args.command == "audit":
             project = load_project(args.project)
-            audit = run_audit(project, strict=args.strict)
+            audit = run_audit(project, strict=args.strict, config_path=args.config, profile=args.profile)
             if args.format == "json":
                 _write_output(json.dumps(audit.to_dict(), ensure_ascii=False, indent=2), args.output)
             elif args.format == "html":
@@ -218,7 +241,7 @@ def main(argv: list[str] | None = None) -> int:
 
         if args.command == "fix-plan":
             project = load_project(args.project)
-            audit = run_audit(project)
+            audit = run_audit(project, strict=args.strict, config_path=args.config, profile=args.profile)
             plan = generate_fix_plan(audit)
             if args.apply:
                 if args.engine == "cli" and not args.session and not args.auto_open:
@@ -231,7 +254,9 @@ def main(argv: list[str] | None = None) -> int:
                     plan,
                     session_id=args.session,
                     dry_run=False,
-                    project_path=args.project,
+                    project_path=project.source_path,
+                    config_path=args.config,
+                    profile=args.profile,
                     auto_open=args.auto_open,
                     headless=not args.no_headless,
                     snapshot=not args.no_snapshot,
@@ -270,6 +295,8 @@ def main(argv: list[str] | None = None) -> int:
                 strict=args.strict,
                 baseline_path=args.baseline,
                 base_url=args.base_url,
+                config_path=args.config,
+                profile=args.profile,
             )
             audit_obj = review.pop("audit_result")
             if args.format == "json":
@@ -299,7 +326,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "mcp":
             return serve_stdio()
 
-    except (ProjectParseError, SnapshotError) as exc:
+    except (ProjectParseError, SnapshotError, ConfigError) as exc:
         print(f"[jlc-guard 错误] {exc}", file=sys.stderr)
         return 1
 

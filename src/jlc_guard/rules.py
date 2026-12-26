@@ -2,11 +2,18 @@
 
 from __future__ import annotations
 
+import math
 import re
-from collections import Counter
+from collections import Counter, defaultdict
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
 
-from .models import AuditResult, Component, Finding, ProjectData
+from .config import PROFILES, DiffPair, GuardConfig, NetClass, load_config
+from .geometry import clearance_violations, has_closed_contour
+from .models import AuditResult, BoardOutlineSegment, Component, Finding, Pad, ProjectData, Track, is_ignore_attribute
 from .parser import is_power_net
+from .rule_catalog import RULE_CATALOG
 
 LCSC_PART_RE = re.compile(r"^C\d{4,}$", re.IGNORECASE)
 IC_DESIGNATOR_RE = re.compile(r"^(U|IC)\d+", re.IGNORECASE)
@@ -70,6 +77,23 @@ def _is_capacitor(comp: Component) -> bool:
     return bool(CAP_DESIGNATOR_RE.match(comp.designator))
 
 
+def _is_crystal_component(comp: Component) -> bool:
+    category = comp.category.strip().lower()
+    if category in {"crystal", "oscillator", "xtal"}:
+        return True
+    if _is_ic_component(comp) or _is_capacitor(comp) or _is_non_bom_component(comp):
+        return False
+    if category in {"passive", "resistor", "inductor", "diode", "transistor", "switch", "led", "fuse", "conn"}:
+        return False
+    if any(kind in category for kind in ("connector", "header", "terminal")):
+        return False
+    designator = comp.designator.strip().upper()
+    if designator.startswith(("R", "L", "D", "Q", "J", "CON", "SW", "F")):
+        return False
+    return bool(re.match(r"^(?:Y|XTAL|OSC|X)\d+", designator)
+                or re.search(r"crystal|xtal|oscillator|晶振|晶体谐振器", f"{category} {comp.value}", re.I))
+
+
 def _is_ground_net(net_name: str) -> bool:
     return bool(GROUND_NET_RE.match(net_name.strip()))
 
@@ -99,8 +123,224 @@ def _is_testpoint_designator(designator: str) -> bool:
     return bool(re.match(r"^TP\d*$", designator.strip(), re.IGNORECASE))
 
 
-def run_audit(project: ProjectData, strict: bool = False) -> AuditResult:
+def _geometry_findings(project: ProjectData, config: GuardConfig) -> Iterator[Finding]:
+    rules = config.design_rules
+    limit = rules.min_clearance_mil
+    for track, other, gap in clearance_violations(project.tracks, project.pads, limit):
+        is_pad = isinstance(other, Pad)
+        rule_id = "JLC-DFM-007" if is_pad else "JLC-DFM-006"
+        yield Finding(
+            **RULE_CATALOG[rule_id],
+            target=f"{track.primitive_id}/{other.primitive_id}",
+            message=(f"第 {track.layer} 层走线 `{track.net_name}` 与{'焊盘' if is_pad else '走线'} "
+                     f"`{other.net_name}` 边缘间距 {gap:.3f} mil，低于 {limit:g} mil。"),
+            suggestion=f"移动走线或重新布线，确保异网铜间距 >= {limit:g} mil。",
+            evidence={"track_id": track.primitive_id, "pad_id" if is_pad else "other_track_id": other.primitive_id,
+                      "net": track.net_name, "other_net": other.net_name, "layer": track.layer,
+                      "clearance_mil": gap, "limit_mil": limit, "pcb": track.pcb_group,
+                      "designator": other.designator if is_pad else ""},
+        )
+
+    if not project.has_pcb:
+        return
+    outlines: dict[str, list[BoardOutlineSegment]] = defaultdict(list)
+    for segment in project.board_outline_segments:
+        outlines[segment.pcb_group].append(segment)
+    groups = project.pcb_primitive_groups | outlines.keys()
+    if not groups and (project.tracks or project.vias or project.pads or project.silkscreen_items
+                       or project.pcb_designators or any(comp.has_pcb_pos or comp.source_doc in ("pcb", "merged")
+                                                         for comp in project.components)):
+        groups.add("")
+    for group in sorted(groups):
+        segments = outlines[group]
+        if segments:
+            if has_closed_contour(segments):
+                continue
+            problem = "板框端点未形成有面积的闭合轮廓"
+        elif rules.board_width_mm > 0 and rules.board_height_mm > 0:
+            continue
+        else:
+            problem = "未找到板框或有效的板宽、板高"
+        yield Finding(
+            **RULE_CATALOG["JLC-DFM-008"], target=group or "BOARD",
+            message=problem + "，无法确定加工边界。",
+            suggestion="在 Board Outline 层绘制闭合板框，并检查端点缝隙。",
+            evidence={"segment_count": len(segments), "tolerance_mil": 2.0, "pcb": group},
+        )
+
+
+def ipc2221_min_width_mil(
+    current_a: float, temp_rise_c: float = 10.0, copper_oz: float = 1.0, internal: bool = False,
+) -> float:
+    """IPC-2221 trace width estimate for a specified current and temperature rise."""
+    coefficient = 0.024 if internal else 0.048
+    area = (current_a / (coefficient * temp_rise_c ** 0.44)) ** (1.0 / 0.725)
+    return area / (1.378 * copper_oz)
+
+
+def _net_width_findings(tracks: list[Track], config: GuardConfig) -> Iterator[Finding]:
+    if not config.net_classes and not config.net_currents:
+        return
+    matching: dict[str, list[tuple[str, NetClass]]] = {}
+    for track in tracks:
+        net = track.net_name
+        if not net:
+            continue
+        if net not in matching:
+            matching[net] = [(name, policy) for name, policy in config.net_classes.items() if policy.matches(net)]
+        classes = matching[net]
+        width, class_name = max(((policy.min_width_mil, name) for name, policy in classes
+                                 if policy.min_width_mil is not None), default=(0.0, ""))
+        if class_name and track.width_mil < width:
+            yield Finding(
+                **RULE_CATALOG["JLC-DFM-009"], target=track.primitive_id,
+                message=f"网络 `{net}` 线宽 {track.width_mil:g} mil，低于类别 `{class_name}` 下限 {width:g} mil。",
+                suggestion=f"将此网络走线加宽至 >= {width:g} mil。",
+                evidence={"net": net, "net_class": class_name, "width_mil": track.width_mil, "limit_mil": width},
+            )
+
+        explicit = config.net_currents.get(net.casefold())
+        estimates = []
+        for name, policy in classes or [("", NetClass(()))]:
+            current = explicit if explicit is not None else policy.current_a
+            if not current:
+                continue
+            rise = policy.temp_rise_c or config.temp_rise_c
+            copper = policy.copper_oz or config.copper_oz
+            required = ipc2221_min_width_mil(current, rise, copper, internal=track.layer not in (1, 2))
+            estimates.append((required, name, current, rise, copper))
+        if not estimates:
+            continue
+        required, name, current, rise, copper = max(estimates)
+        if track.width_mil < required:
+            yield Finding(
+                **RULE_CATALOG["JLC-SIPI-002"], target=track.primitive_id,
+                message=(f"网络 `{net}` 在 {current:g} A、{copper:g} oz、温升 {rise:g} °C 下需要 "
+                         f"{required:.2f} mil，实际为 {track.width_mil:g} mil。"),
+                suggestion="按 IPC-2221 估算加宽走线，或复核电流、温升与铜厚。",
+                evidence={"net": net, "net_class": name, "current_a": current, "temp_rise_c": rise,
+                          "copper_oz": copper, "layer": track.layer, "width_mil": track.width_mil,
+                          "required_width_mil": required, "limit_mil": required},
+            )
+
+
+_PAIR_SUFFIXES = (("_P", "_N"), ("+", "-"), ("DP", "DM"), ("TXP", "TXN"),
+                  ("RXP", "RXN"), ("CLKP", "CLKN"), (".P", ".N"), ("-P", "-N"))
+_SUPPLY_PAIR = re.compile(r"^(?:V?BAT(?:TERY)?|VCC|VDD|VBUS|VIN|VOUT|PWR|POWER|B|\d+(?:\.\d+)?V)\+$")
+
+
+def _diff_pair_findings(tracks: list[Track], config: GuardConfig) -> Iterator[Finding]:
+    lengths: dict[str, Counter[str]] = defaultdict(Counter)
+    for track in tracks:
+        length = track.length_mil
+        if not length and track.has_geometry:
+            length = math.hypot(track.end_x - track.start_x, track.end_y - track.start_y)
+        if length > 0 and track.net_name:
+            lengths[track.pcb_group][track.net_name] += length
+
+    for group, routed in lengths.items():
+        names = {net.upper(): net for net in routed}
+        pairs = list(config.diff_pairs)
+        for net in names:
+            if _SUPPLY_PAIR.fullmatch(net):
+                continue
+            for suffix, complement in _PAIR_SUFFIXES:
+                if net.endswith(suffix):
+                    base = net[:-len(suffix)]
+                    if not any(char.isalnum() for char in base) or (suffix == "+" and is_power_net(base)):
+                        break
+                    negative = base + complement
+                    if negative in names:
+                        pairs.append(DiffPair(names[net], names[negative]))
+                    break
+        seen = set()
+        for pair in pairs:
+            positive = names.get(pair.positive.upper())
+            negative = names.get(pair.negative.upper())
+            if not positive or not negative:
+                continue
+            key = frozenset((positive, negative))
+            if key in seen:
+                continue
+            seen.add(key)
+            limit = pair.max_skew_mil if pair.max_skew_mil is not None else config.max_diff_pair_skew_mil
+            skew = abs(routed[positive] - routed[negative])
+            if skew > limit + 1e-9:
+                yield Finding(
+                    **RULE_CATALOG["JLC-SIPI-003"], target=f"{positive}/{negative}",
+                    message=(f"差分对 `{positive}` / `{negative}` 长度差 {skew:.3f} mil，超过 {limit:g} mil。"),
+                    suggestion="调整走线路径并进行差分等长调节。",
+                    evidence={"positive": positive, "negative": negative, "positive_length_mil": routed[positive],
+                              "negative_length_mil": routed[negative], "skew_mil": skew, "limit_mil": limit, "pcb": group},
+                )
+
+
+def _crystal_findings(
+    components: list[Component], comp_nets: dict[str, set[str]], config: GuardConfig,
+) -> Iterator[Finding]:
+    placed = [comp for comp in components if comp.has_pcb_pos]
+    for crystal in placed:
+        if not _is_crystal_component(crystal):
+            continue
+        signals = {net for net in comp_nets.get(crystal.designator, ()) if net and not _is_ground_net(net) and not is_power_net(net)}
+        if not signals:
+            continue
+        for partner in placed:
+            if partner is crystal or partner.pcb_group != crystal.pcb_group:
+                continue
+            nets = comp_nets.get(partner.designator, set())
+            if signals.isdisjoint(nets):
+                continue
+            if _is_capacitor(partner) and any(_is_ground_net(net) for net in nets):
+                role, limit = "负载电容", config.max_crystal_cap_distance_mm
+            elif _is_ic_component(partner):
+                role, limit = "主控芯片", config.max_crystal_ic_distance_mm
+            else:
+                continue
+            distance = math.hypot(crystal.pcb_x - partner.pcb_x, crystal.pcb_y - partner.pcb_y) * 0.0254
+            if distance > limit + 1e-9:
+                yield Finding(
+                    **RULE_CATALOG["JLC-SIPI-004"], target=f"{crystal.designator}/{partner.designator}",
+                    message=(f"晶振 {crystal.designator} 到{role} {partner.designator} 距离 {distance:.2f} mm，"
+                             f"超过 {limit:g} mm。"),
+                    suggestion=f"将{role}靠近晶振放置，缩短振荡回路。",
+                    evidence={"crystal": crystal.designator, "designator": partner.designator, "role": role,
+                              "nets": sorted(signals & nets), "distance_mm": distance, "limit_mm": limit},
+                )
+
+
+def _apply_waivers(
+    findings: list[Finding], components: list[Component], config: GuardConfig,
+) -> tuple[list[Finding], list[dict[str, Any]]]:
+    ignores: dict[str, set[str]] = defaultdict(set)
+    for comp in components:
+        for key, value in comp.attributes.items():
+            if is_ignore_attribute(key):
+                ignores[comp.designator].update(item.upper() for item in re.split(r"[,;\s]+", str(value)) if item)
+    active = []
+    waived = []
+    for finding in findings:
+        waiver = next((item for item in config.waivers if item.matches(finding.rule_id, finding.target)), None)
+        if waiver:
+            waived.append({**finding.to_dict(), "source": "config", "reason": waiver.reason})
+            continue
+        owners = [finding.evidence.get(key) for key in ("designator", "ic", "crystal")]
+        if finding.category in ("BOM", "ERC", "QUALITY"):
+            owners.append(finding.target)
+        for owner in owners:
+            if owner and ignores.get(owner, set()) & {"*", finding.rule_id}:
+                waived.append({**finding.to_dict(), "source": "component", "reason": f"{owner}: jlc_guard_ignore"})
+                break
+        else:
+            active.append(finding)
+    return active, waived
+
+
+def run_audit(
+    project: ProjectData, strict: bool = False, config_path: str | Path | None = None, profile: str | None = None,
+) -> AuditResult:
     """Run all deterministic hardware quality rules on a parsed project."""
+    config = load_config(project.source_path, config_path, profile, project.design_rules)
     findings: list[Finding] = []
     active_components = [c for c in project.components if not c.dnp]
     bom_components = [c for c in active_components if not _is_non_bom_component(c)]
@@ -316,7 +556,7 @@ def run_audit(project: ProjectData, strict: bool = False) -> AuditResult:
                 )
 
     # JLC-DFM-001: Minimum track width (catches <= 0 too!) & JLC-DFM-002: Power track width
-    rules = project.design_rules
+    rules = config.design_rules
     for track in project.tracks:
         if track.width_mil <= 0 or track.width_mil < rules.min_track_width_mil:
             findings.append(
@@ -363,49 +603,56 @@ def run_audit(project: ProjectData, strict: bool = False) -> AuditResult:
 
     # JLC-DFM-003: Via drill size (catches <= 0 too!) & JLC-DFM-004: Via annular ring
     for via in project.vias:
-        if via.drill_mil <= 0 or via.drill_mil < rules.min_via_drill_mil:
+        drill_small = via.drill_mil <= 0 or via.drill_mil < rules.min_via_drill_mil
+        min_outer = max(rules.min_via_diameter_mil,
+                        max(via.drill_mil, rules.min_via_drill_mil) + 2 * rules.min_annular_ring_mil)
+        if drill_small:
             findings.append(
                 Finding(
                     rule_id="JLC-DFM-003",
                     severity="critical",
                     category="DFM",
-                    title="过孔孔径低于嘉立创常规工艺" if via.drill_mil > 0 else "过孔孔径异常（<= 0 mil）",
+                    title="过孔孔径低于工艺下限" if via.drill_mil > 0 else "过孔孔径异常（<= 0 mil）",
                     message=(
                         f"过孔 {via.primitive_id} (网络 `{via.net_name or '无网络'}`) 钻孔 {via.drill_mil:.2f} mil "
-                        f"小于常规标准 {rules.min_via_drill_mil:.2f} mil (~0.30 mm)，会增加打样成本或制板风险。"
+                        f"小于当前下限 {rules.min_via_drill_mil:.2f} mil，会增加打样成本或制板风险。"
                     ),
                     target=via.primitive_id,
-                    suggestion=f"将过孔孔径调整为 >= {rules.min_via_drill_mil:.1f} mil（常用 12 mil / 0.30 mm）。",
+                    suggestion=f"将过孔孔径调整为 >= {rules.min_via_drill_mil:g} mil、外径 >= {min_outer:g} mil。",
                     evidence={
                         "net": via.net_name,
                         "drill_mil": via.drill_mil,
                         "diameter_mil": via.diameter_mil,
                         "limit_mil": rules.min_via_drill_mil,
+                        "recommended_diameter_mil": min_outer,
                     },
                 )
             )
         annular_ring = (via.diameter_mil - via.drill_mil) / 2.0
-        if annular_ring < rules.min_annular_ring_mil:
-            min_outer = round(max(via.drill_mil, rules.min_via_drill_mil) + 2 * rules.min_annular_ring_mil, 2)
+        ring_small = annular_ring < rules.min_annular_ring_mil - 1e-9
+        if ring_small or (not drill_small and via.diameter_mil < rules.min_via_diameter_mil):
+            standard_or_larger = rules.min_via_diameter_mil >= PROFILES["standard"].min_via_diameter_mil
             findings.append(
                 Finding(
                     rule_id="JLC-DFM-004",
                     severity="critical",
                     category="DFM",
-                    title="过孔焊环过窄",
+                    title="过孔焊环过窄" if ring_small else "过孔外径不足",
                     message=(
                         f"过孔 {via.primitive_id} 单边焊环仅 {annular_ring:.2f} mil "
-                        f"小于下限 {rules.min_annular_ring_mil:.2f} mil，钻偏时易破环开路。"
+                        f"小于下限 {rules.min_annular_ring_mil:.2f} mil，钻偏时易破环开路。" if ring_small else
+                        f"过孔 {via.primitive_id} 外径 {via.diameter_mil:g} mil 低于下限 {rules.min_via_diameter_mil:g} mil。"
                     ),
                     target=via.primitive_id,
-                    suggestion=f"增大过孔外径至 >= {min_outer:.1f} mil（推荐外径 24 mil / 0.60 mm）。",
+                    suggestion=f"增大过孔外径至 >= {min_outer:g} mil。",
                     evidence={
                         "net": via.net_name,
                         "drill_mil": via.drill_mil,
                         "diameter_mil": via.diameter_mil,
                         "annular_ring_mil": round(annular_ring, 2),
                         "limit_mil": rules.min_annular_ring_mil,
-                        "recommended_diameter_mil": max(min_outer, 24.0),
+                        "min_diameter_mil": rules.min_via_diameter_mil,
+                        "recommended_diameter_mil": max(min_outer, 24.0) if standard_or_larger else round(min_outer, 2),
                     },
                 )
             )
@@ -448,6 +695,12 @@ def run_audit(project: ProjectData, strict: bool = False) -> AuditResult:
                 )
             )
 
+    findings.extend(_geometry_findings(project, config))
+    findings.extend(_net_width_findings(project.tracks, config))
+    findings.extend(_diff_pair_findings(project.tracks, config))
+    findings.extend(_crystal_findings(active_components, comp_nets, config))
+    findings, waived = _apply_waivers(findings, project.components, config)
+
     summary = {"critical": 0, "warning": 0, "info": 0}
     for f in findings:
         summary[f.severity] = summary.get(f.severity, 0) + 1
@@ -462,6 +715,11 @@ def run_audit(project: ProjectData, strict: bool = False) -> AuditResult:
     passed = summary["critical"] == 0 and (summary["warning"] == 0 if strict else True)
 
     metrics = {
+        "profile": config.profile,
+        "config_path": config.config_path,
+        "rule_count": len(RULE_CATALOG),
+        "waived_count": len(waived),
+        "waived_findings": waived,
         "component_count": len(project.components),
         "active_component_count": len(active_components),
         "bom_component_count": len(bom_components),

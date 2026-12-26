@@ -8,6 +8,7 @@ from typing import Any
 
 from . import __version__
 from .agent import run_agent_review
+from .config import PROFILES
 from .diff_engine import diff_projects, render_diff_markdown
 from .eda_bridge import doctor, list_sessions, search_api_docs, validate_format, verify_patch_apis
 from .fix_planner import apply_fix_plan, generate_fix_plan, render_fix_plan_markdown
@@ -15,6 +16,12 @@ from .llm_providers import list_providers
 from .parser import ProjectParseError, load_project
 from .rules import run_audit
 from .snapshots import SnapshotError, list_snapshots, rollback_snapshot
+
+_AUDIT_OPTIONS = {
+    "config_path": {"type": "string", "description": "可选：指定 TOML 配置文件路径"},
+    "profile": {"type": "string", "enum": list(PROFILES), "description": "可选：覆盖工艺档位"},
+    "strict": {"type": "boolean", "description": "严格模式：警告也视为不通过", "default": False},
+}
 
 TOOLS: list[dict[str, Any]] = [
     {
@@ -62,7 +69,7 @@ TOOLS: list[dict[str, Any]] = [
             "type": "object",
             "properties": {
                 "project_path": {"type": "string", "description": "工程目录 (.eprj3) 或归档包 (.epro/.epro2) 路径"},
-                "strict": {"type": "boolean", "description": "严格模式：警告也视为不通过", "default": False},
+                **_AUDIT_OPTIONS,
             },
             "required": ["project_path"],
         },
@@ -86,6 +93,7 @@ TOOLS: list[dict[str, Any]] = [
             "type": "object",
             "properties": {
                 "project_path": {"type": "string", "description": "工程路径"},
+                **_AUDIT_OPTIONS,
             },
             "required": ["project_path"],
         },
@@ -97,6 +105,7 @@ TOOLS: list[dict[str, Any]] = [
             "type": "object",
             "properties": {
                 "project_path": {"type": "string", "description": ".eprj3 工程目录路径"},
+                **_AUDIT_OPTIONS,
                 "dry_run": {"type": "boolean", "description": "默认 true（安全预览）", "default": True},
                 "session_id": {"type": "string", "description": "可选：已有会话 ID", "default": ""},
                 "auto_open": {"type": "boolean", "description": "无 session_id 时自动无头打开会话", "default": True},
@@ -126,6 +135,7 @@ TOOLS: list[dict[str, Any]] = [
             "properties": {
                 "project_path": {"type": "string", "description": "工程路径"},
                 "baseline_path": {"type": "string", "description": "可选：基线工程路径"},
+                **_AUDIT_OPTIONS,
                 "provider": {"type": "string", "description": "大模型提供商", "default": "mock"},
                 "model": {"type": "string", "description": "可选模型名"},
             },
@@ -137,6 +147,7 @@ TOOLS: list[dict[str, Any]] = [
 
 def _handle_tool_call(name: str, args: dict[str, Any]) -> dict[str, Any]:
     try:
+        audit_options = {key: args[key] for key in _AUDIT_OPTIONS if key in args}
         if name == "jlc_doctor":
             payload = {"doctor": doctor(), "llm_providers": list_providers()}
             return {"content": [{"type": "text", "text": json.dumps(payload, ensure_ascii=False, indent=2)}]}
@@ -157,7 +168,7 @@ def _handle_tool_call(name: str, args: dict[str, Any]) -> dict[str, Any]:
 
         if name == "jlc_audit":
             project = load_project(args["project_path"])
-            result = run_audit(project, strict=bool(args.get("strict", False)))
+            result = run_audit(project, **audit_options)
             return {"content": [{"type": "text", "text": json.dumps(result.to_dict(), ensure_ascii=False, indent=2)}]}
 
         if name == "jlc_diff":
@@ -166,23 +177,20 @@ def _handle_tool_call(name: str, args: dict[str, Any]) -> dict[str, Any]:
             diff = diff_projects(old_p, new_p)
             return {"content": [{"type": "text", "text": render_diff_markdown(diff)}]}
 
-        if name == "jlc_fix_plan":
+        if name in {"jlc_fix_plan", "jlc_apply_fix_plan"}:
             project = load_project(args["project_path"])
-            audit = run_audit(project)
+            audit = run_audit(project, **audit_options)
             plan = generate_fix_plan(audit)
-            return {"content": [{"type": "text", "text": render_fix_plan_markdown(plan)}]}
-
-        if name == "jlc_apply_fix_plan":
-            project = load_project(args["project_path"])
-            audit = run_audit(project)
-            plan = generate_fix_plan(audit)
+            if name == "jlc_fix_plan":
+                return {"content": [{"type": "text", "text": render_fix_plan_markdown(plan)}]}
             res = apply_fix_plan(
                 plan,
                 session_id=str(args.get("session_id", "")),
                 dry_run=bool(args.get("dry_run", True)),
-                project_path=args["project_path"],
+                project_path=project.source_path,
                 auto_open=bool(args.get("auto_open", True)),
                 engine=str(args.get("engine", "auto")),
+                **audit_options,
             )
             return {"content": [{"type": "text", "text": json.dumps(res, ensure_ascii=False, indent=2)}]}
 
@@ -199,6 +207,7 @@ def _handle_tool_call(name: str, args: dict[str, Any]) -> dict[str, Any]:
                 provider=str(args.get("provider", "mock")),
                 model=args.get("model"),
                 baseline_path=args.get("baseline_path"),
+                **audit_options,
             )
             review.pop("audit_result", None)
             return {"content": [{"type": "text", "text": json.dumps(review, ensure_ascii=False, indent=2)}]}

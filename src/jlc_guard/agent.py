@@ -99,7 +99,7 @@ def _build_tool_registry(
             "score": audit.score,
             "passed": audit.passed,
             "summary": audit.summary,
-            "metrics": audit.metrics,
+            "metrics": {key: value for key, value in audit.metrics.items() if key != "waived_findings"},
             "top_findings": [f.to_dict() for f in audit.findings[:12]],
         }
 
@@ -539,10 +539,12 @@ def run_agent_review(
     base_url: str | None = None,
     api_key: str | None = None,
     timeout: int = 90,
+    config_path: str | None = None,
+    profile: str | None = None,
 ) -> dict[str, Any]:
     """Execute a multi-step tool-using Agent review loop."""
     project = load_project(project_path)
-    audit = run_audit(project, strict=strict)
+    audit = run_audit(project, strict=strict, config_path=config_path, profile=profile)
     fix_plan = generate_fix_plan(audit)
     baseline_project = load_project(baseline_path) if baseline_path else None
     tools = _build_tool_registry(project, audit, baseline_project)
