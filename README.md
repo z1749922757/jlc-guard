@@ -76,6 +76,64 @@ jlc-guard fix-plan examples/case1_esp32_iot_defects --config examples/jlc-guard.
 
 ---
 
+## v0.6 Git / PR / CI 深度集成
+
+v0.6 将硬件审查结果接入 GitHub Code Scanning、增量基线、PR Review 与本地提交门禁；运行时仍保持标准库零依赖（Python 3.11+，Python 3.10 可选 `tomli`）。
+
+### SARIF 与基线
+
+```powershell
+# GitHub Code Scanning 兼容的 SARIF 2.1.0
+python -m jlc_guard audit examples/case1_esp32_iot_defects --format sarif --output artifacts/jlc-guard.sarif
+
+# 生成当前活动问题的确定性基线
+python -m jlc_guard audit examples/case3_sensor_clean --save-baseline examples/case3_sensor_clean/.jlc-guard-baseline.json --format json
+
+# 只阻断新增问题；baseline 也可以是旧版 .eprj3 / .epro / .epro2 工程
+python -m jlc_guard audit examples/case3_sensor_clean --baseline examples/case3_sensor_clean/.jlc-guard-baseline.json --strict --format md
+```
+
+基线按 `(rule_id, target)` 匹配并支持重复项计数；报告中的 `metrics` 会记录抑制与解决数量。`--save-baseline` 保存的是生成基线前的活动问题，不会把旧基线过滤结果写回快照。
+
+### PR Review Comment
+
+```powershell
+python -m jlc_guard pr-comment examples/case2_power_buck_v2 `
+  --baseline examples/case2_power_buck_v1 `
+  --format md --output artifacts/jlc-guard-pr-comment.md --fail-on-findings
+```
+
+输出以 `<!-- jlc-guard-pr-comment -->` 开头，包含健康分 Before → After、语义 Diff、New / Resolved / Suppressed / Waived KPI，以及可折叠的问题清单。默认写完评论即返回 0；只有显式传入 `--fail-on-findings` 才会在审查失败时返回 2。
+
+仓库也提供可复用的 `action.yml`：
+
+```yaml
+- uses: z1749922757/jlc-guard@main
+  with:
+    project-path: boards/Power
+    baseline-path: boards/Power-base
+    strict: "true"
+    comment-pr: "true"
+    upload-sarif: "true"
+    fail-on-findings: "true"
+```
+
+该 Action 可自动从 `base-ref` 提取旧工程、追加 `$GITHUB_STEP_SUMMARY`、更新 sticky PR 评论，并按需上传 SARIF。示例 PR 流程见 `.github/workflows/jlc-guard-pr-review.yml`。
+
+### pre-commit
+
+```powershell
+# 直接安装无需 pre-commit pip 包的 Git hook
+python -m jlc_guard install-hook --repo . --strict
+
+# 手动审查 staged 文件所属的所有 .eprj3 工程
+python -m jlc_guard pre-commit --staged --strict
+```
+
+也可以在 `.pre-commit-config.yaml` 中引用本仓库的 `.pre-commit-hooks.yaml`；嵌套的 `pcb/*.epcb2` 与 `sch/**/*.esch2` 会自动归并到唯一工程根目录，并优先使用 `<project>/.jlc-guard-baseline.json`。
+
+---
+
 ## 5 个构造测试案例 + 4 个真实开源工程回归集
 
 - **构造测试案例**：由 [scripts/generate_examples.py](scripts/generate_examples.py) 按官方 V3/V2 格式生成，覆盖缺陷检出、语义 Diff、严格通过、损坏归档与 V2 兼容。

@@ -95,12 +95,12 @@
 把“硬件界的 ESLint + 代码审查”这一差异化定位做实，拉开与纯桌面 MCP 工具的差距。
 
 ### 任务
-- [ ] 支持 SARIF 格式输出，审查结果可直接接入 GitHub Code Scanning 展示
-- [ ] 提供可复用 GitHub Action，在 PR 中自动评论语义 Diff 与新增问题清单
-- [ ] 提供 `pre-commit` 钩子以及“仅报新增问题”的基线模式
+- [x] 支持 SARIF 格式输出，审查结果可直接接入 GitHub Code Scanning 展示
+- [x] 提供可复用 GitHub Action，在 PR 中自动评论语义 Diff 与新增问题清单
+- [x] 提供 `pre-commit` 钩子以及“仅报新增问题”的基线模式
 
 ### 验收标准
-在示例仓库中发起测试 PR，机器人自动评论出语义 Diff 与问题清单并保留截图证据。
+在示例仓库中发起测试 PR，机器人自动评论出语义 Diff 与问题清单并保留截图证据；已提供可复用 Action、PR workflow、SARIF、JSON 基线与本地 hook 实现。
 
 ---
 

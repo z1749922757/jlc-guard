@@ -4,7 +4,17 @@
 
 ## [Unreleased]
 
-- 准备进入 v0.6 Git / PR / CI 深度集成（SARIF 输出、可复用 GitHub Action、`pre-commit` 钩子与基线增量模式）
+- 准备进入 v0.7 可视化 PCB 审查看板（SVG 焊盘/走线/过孔高亮定位、V1→V2 叠加对比与拖拽查看）
+
+## [0.6.0] - 2026-12-27
+
+> 完成路线图 `v0.6` 里程碑：Git / PR / CI 深度集成。
+
+- 新增 GitHub Code Scanning 兼容的 SARIF 2.1.0 导出，覆盖 20 条规则、稳定 finding fingerprint、相对 POSIX 文件位置与 1-based 行号定位。
+- 新增 JSON / EasyEDA 工程基线与“仅报新增问题”模式，记录抑制、解决、豁免指标，并同步 Markdown/HTML 报告。
+- 新增 `pr-comment`、可复用 `action.yml`、PR workflow、sticky comment、语义 Diff KPI 与可选 SARIF 上传。
+- 新增 `.pre-commit-hooks.yaml`、`pre-commit` 文件到工程根解析、自动基线发现与 `install-hook` 本地 Git hook 安装。
+- MCP `jlc_audit` 支持 `format=md|sarif|json` 与 `baseline_path`；版本升级至 `0.6.0`。
 
 ## [0.5.0] - 2026-12-26
 
