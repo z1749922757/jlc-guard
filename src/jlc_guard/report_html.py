@@ -43,6 +43,14 @@ def render_audit_html(
         )
 
     metrics = audit.metrics
+    baseline_block = ""
+    if metrics.get("baseline_path"):
+        baseline_block = f"""
+        <section class="card"><h2>Baseline 增量审查</h2>
+          <p>基线：<code>{html.escape(str(metrics['baseline_path']))}</code>；
+          已抑制 <strong>{metrics.get('baseline_suppressed_count', 0)}</strong> 个既有问题，
+          已解决 <strong>{metrics.get('baseline_resolved_count', 0)}</strong> 个问题。</p>
+        </section>"""
     waived_block = ""
     if metrics.get("waived_findings"):
         waived_rows = "".join(
@@ -260,6 +268,7 @@ def render_audit_html(
     </section>
 
     {waived_block}
+    {baseline_block}
     {acceptance_block}
     {patches_block}
 

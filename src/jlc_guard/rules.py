@@ -337,7 +337,11 @@ def _apply_waivers(
 
 
 def run_audit(
-    project: ProjectData, strict: bool = False, config_path: str | Path | None = None, profile: str | None = None,
+    project: ProjectData,
+    strict: bool = False,
+    config_path: str | Path | None = None,
+    profile: str | None = None,
+    baseline_path: str | Path | None = None,
 ) -> AuditResult:
     """Run all deterministic hardware quality rules on a parsed project."""
     config = load_config(project.source_path, config_path, profile, project.design_rules)
@@ -715,6 +719,7 @@ def run_audit(
     passed = summary["critical"] == 0 and (summary["warning"] == 0 if strict else True)
 
     metrics = {
+        "strict": strict,
         "profile": config.profile,
         "config_path": config.config_path,
         "rule_count": len(RULE_CATALOG),
@@ -740,7 +745,7 @@ def run_audit(
         "files_parsed": len(project.files_parsed),
     }
 
-    return AuditResult(
+    result = AuditResult(
         project_name=project.name,
         source_path=project.source_path,
         source_format=project.source_format,
@@ -751,3 +756,14 @@ def run_audit(
         metrics=metrics,
         warnings=list(project.warnings),
     )
+    if baseline_path:
+        from .baseline import apply_baseline_path
+
+        return apply_baseline_path(
+            result,
+            baseline_path,
+            strict=strict,
+            config_path=config_path,
+            profile=profile,
+        )
+    return result
