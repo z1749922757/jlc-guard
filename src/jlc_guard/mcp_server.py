@@ -14,6 +14,7 @@ from .eda_bridge import doctor, list_sessions, search_api_docs, validate_format,
 from .fix_planner import apply_fix_plan, generate_fix_plan, render_fix_plan_markdown
 from .llm_providers import list_providers
 from .parser import ProjectParseError, load_project
+from .sarif import render_sarif
 from .rules import run_audit
 from .snapshots import SnapshotError, list_snapshots, rollback_snapshot
 
@@ -70,6 +71,8 @@ TOOLS: list[dict[str, Any]] = [
             "properties": {
                 "project_path": {"type": "string", "description": "工程目录 (.eprj3) 或归档包 (.epro/.epro2) 路径"},
                 **_AUDIT_OPTIONS,
+                "baseline_path": {"type": "string", "description": "可选：JSON 基线或 EasyEDA 基线工程"},
+                "format": {"type": "string", "enum": ["json", "md", "sarif"], "default": "json"},
             },
             "required": ["project_path"],
         },
@@ -168,8 +171,19 @@ def _handle_tool_call(name: str, args: dict[str, Any]) -> dict[str, Any]:
 
         if name == "jlc_audit":
             project = load_project(args["project_path"])
+            if args.get("baseline_path"):
+                audit_options["baseline_path"] = args["baseline_path"]
             result = run_audit(project, **audit_options)
-            return {"content": [{"type": "text", "text": json.dumps(result.to_dict(), ensure_ascii=False, indent=2)}]}
+            output_format = str(args.get("format", "json"))
+            if output_format == "sarif":
+                text = render_sarif(result, project=project)
+            elif output_format == "md":
+                from .cli import _format_audit_markdown
+
+                text = _format_audit_markdown(result.to_dict())
+            else:
+                text = json.dumps(result.to_dict(), ensure_ascii=False, indent=2)
+            return {"content": [{"type": "text", "text": text}]}
 
         if name == "jlc_diff":
             old_p = load_project(args["old_path"])
