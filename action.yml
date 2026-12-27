@@ -1,0 +1,159 @@
+name: jlc-guard Hardware Audit
+description: Run jlc-guard audits, SARIF export, baseline filtering, and PR review comments.
+inputs:
+  project-path:
+    description: EasyEDA Pro project path.
+    required: true
+  baseline-path:
+    description: Optional JSON baseline or old EasyEDA project.
+    required: false
+    default: ""
+  base-ref:
+    description: Base Git ref used to extract project-path when baseline-path is empty.
+    required: false
+    default: ""
+  profile:
+    description: jlc-guard process profile.
+    required: false
+    default: ""
+  config-path:
+    description: Optional jlc-guard TOML configuration path.
+    required: false
+    default: ""
+  strict:
+    description: Treat warning findings as failures.
+    required: false
+    default: "false"
+  sarif-output:
+    description: SARIF output path.
+    required: false
+    default: jlc-guard.sarif
+  upload-sarif:
+    description: Upload SARIF to GitHub Code Scanning.
+    required: false
+    default: "false"
+  comment-pr:
+    description: Post or update a sticky PR comment.
+    required: false
+    default: "true"
+  fail-on-findings:
+    description: Fail the action when the audit does not pass.
+    required: false
+    default: "true"
+  python-version:
+    description: Python version used by the action.
+    required: false
+    default: "3.11"
+outputs:
+  score:
+    description: Health score.
+    value: ${{ steps.audit.outputs.score }}
+  passed:
+    description: Whether the audit passed.
+    value: ${{ steps.audit.outputs.passed }}
+  new-findings:
+    description: Count of newly introduced findings.
+    value: ${{ steps.audit.outputs.new_findings }}
+  sarif-path:
+    description: Generated SARIF path.
+    value: ${{ steps.audit.outputs.sarif_path }}
+  comment-path:
+    description: Generated PR comment Markdown path.
+    value: ${{ steps.audit.outputs.comment_path }}
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v7
+      with:
+        python-version: ${{ inputs.python-version }}
+    - name: Install jlc-guard
+      shell: bash
+      run: python -m pip install --disable-pip-version-check --no-deps "${{ github.action_path }}"
+    - name: Audit EasyEDA project
+      id: audit
+      shell: bash
+      env:
+        PROJECT_PATH: ${{ inputs.project-path }}
+        BASELINE_PATH: ${{ inputs.baseline-path }}
+        BASE_REF: ${{ inputs.base-ref }}
+        PROFILE: ${{ inputs.profile }}
+        CONFIG_PATH: ${{ inputs.config-path }}
+        STRICT: ${{ inputs.strict }}
+        SARIF_OUTPUT: ${{ inputs.sarif-output }}
+        COMMENT_PR: ${{ inputs.comment-pr }}
+        FAIL_ON_FINDINGS: ${{ inputs.fail-on-findings }}
+      run: |
+        set -euo pipefail
+        project="$PROJECT_PATH"
+        baseline="$BASELINE_PATH"
+        if [ -z "$baseline" ] && [ -n "$BASE_REF" ]; then
+          base_tmp="$(mktemp -d)"
+          if git archive "$BASE_REF" -- "$project" 2>/dev/null | tar -x -C "$base_tmp" 2>/dev/null && [ -e "$base_tmp/$project" ]; then
+            baseline="$base_tmp/$project"
+          fi
+        fi
+        common_args=()
+        [ -n "$PROFILE" ] && common_args+=(--profile "$PROFILE")
+        [ -n "$CONFIG_PATH" ] && common_args+=(--config "$CONFIG_PATH")
+        [ "$STRICT" = "true" ] && common_args+=(--strict)
+        audit_args=("${common_args[@]}")
+        [ -n "$baseline" ] && audit_args+=(--baseline "$baseline")
+
+        json_path="$RUNNER_TEMP/jlc-guard-audit.json"
+        md_path="$RUNNER_TEMP/jlc-guard-report.md"
+        comment_path="$RUNNER_TEMP/jlc-guard-pr-comment.md"
+        set +e
+        python -m jlc_guard audit "$project" "${audit_args[@]}" --format json --output "$json_path"
+        audit_exit=$?
+        set -e
+        if [ "$audit_exit" -ne 0 ] && [ "$audit_exit" -ne 2 ]; then
+          exit "$audit_exit"
+        fi
+        set +e
+        python -m jlc_guard audit "$project" "${audit_args[@]}" --format md --output "$md_path" >/dev/null
+        python -m jlc_guard audit "$project" "${audit_args[@]}" --format sarif --output "$SARIF_OUTPUT" >/dev/null
+        set -e
+        cat "$md_path" >> "$GITHUB_STEP_SUMMARY"
+        if [ "$COMMENT_PR" = "true" ]; then
+          python -m jlc_guard pr-comment "$project" "${audit_args[@]}" --output "$comment_path" >/dev/null
+        else
+          : > "$comment_path"
+        fi
+        python - "$json_path" "$SARIF_OUTPUT" "$comment_path" <<'PY' >> "$GITHUB_OUTPUT"
+        import json, sys
+        with open(sys.argv[1], encoding="utf-8") as fh:
+            payload = json.load(fh)
+        print(f"score={payload.get('score', 0)}")
+        print(f"passed={'true' if payload.get('passed') else 'false'}")
+        print(f"new_findings={len(payload.get('findings', []))}")
+        print(f"sarif_path={sys.argv[2]}")
+        print(f"comment_path={sys.argv[3]}")
+        PY
+    - name: Update sticky PR comment
+      if: ${{ inputs.comment-pr == 'true' && github.event_name == 'pull_request' }}
+      uses: actions/github-script@v7
+      env:
+        COMMENT_PATH: ${{ steps.audit.outputs.comment_path }}
+      with:
+        script: |
+          const fs = require('fs');
+          const body = fs.readFileSync(process.env.COMMENT_PATH, 'utf8');
+          const { owner, repo } = context.repo;
+          const issue_number = context.issue.number;
+          const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
+          const existing = comments.find((comment) => comment.user.type === 'Bot' && comment.body.includes('<!-- jlc-guard-pr-comment -->'));
+          if (existing) {
+            await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+          } else {
+            await github.rest.issues.createComment({ owner, repo, issue_number, body });
+          }
+    - name: Upload SARIF
+      if: ${{ inputs.upload-sarif == 'true' }}
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: ${{ steps.audit.outputs.sarif_path }}
+    - name: Enforce audit result
+      if: ${{ inputs.fail-on-findings == 'true' && steps.audit.outputs.passed != 'true' }}
+      shell: bash
+      run: exit 2

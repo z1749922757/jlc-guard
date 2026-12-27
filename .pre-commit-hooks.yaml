@@ -1,0 +1,7 @@
+- id: jlc-guard-audit
+  name: jlc-guard EasyEDA audit
+  description: Audit changed EasyEDA Pro projects with jlc-guard.
+  entry: jlc-guard pre-commit
+  language: python
+  files: (\.eprj3|\.esch2|\.epcb2|\.epru|\.esch|\.epcb|\.epro|\.epro2)$
+  pass_filenames: true

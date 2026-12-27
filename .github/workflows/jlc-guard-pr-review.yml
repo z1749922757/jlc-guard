@@ -1,0 +1,47 @@
+name: jlc-guard PR Review
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+  security-events: write
+
+jobs:
+  hardware-pr-review:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Run reusable jlc-guard action on the demo PR
+        uses: ./
+        with:
+          project-path: examples/case2_power_buck_v2
+          baseline-path: examples/case2_power_buck_v1
+          strict: "true"
+          comment-pr: "true"
+          upload-sarif: "false"
+          fail-on-findings: "true"
+      - name: Smoke-test changed-project discovery
+        if: ${{ github.event_name == 'pull_request' }}
+        shell: bash
+        env:
+          PYTHONPATH: src
+        run: |
+          set -euo pipefail
+          mapfile -d '' -t changed < <(git diff -z --name-only "origin/${{ github.base_ref }}...HEAD" || true)
+          if [ "${#changed[@]}" -gt 0 ]; then
+            set +e
+            python -m jlc_guard pre-commit "${changed[@]}"
+            rc=$?
+            set -e
+            if [ "$rc" -ne 0 ] && [ "$rc" -ne 2 ]; then
+              exit "$rc"
+            fi
+          else
+            python -m jlc_guard audit examples/case3_sensor_clean --strict --format sarif --output jlc-guard-pr-demo.sarif
+          fi

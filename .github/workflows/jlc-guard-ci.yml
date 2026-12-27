@@ -33,6 +33,10 @@ jobs:
           python -m jlc_guard audit examples/case5_v2_legacy.epro --strict --format md --output artifacts/case5_v2_report.md
           python -m jlc_guard audit tests/fixtures/real/LED-Board --strict --format html --output artifacts/real_led_board.html
           python -m jlc_guard audit tests/fixtures/real/esphome_weather.epro2 --format html --output artifacts/real_esphome_weather.html
+          python -m jlc_guard audit examples/case3_sensor_clean --strict --format sarif --output artifacts/case3_report.sarif
+          python -m jlc_guard audit examples/case3_sensor_clean --strict --save-baseline artifacts/case3_baseline.json --format json --output artifacts/case3_baseline_audit.json
+          python -m jlc_guard audit examples/case3_sensor_clean --strict --baseline artifacts/case3_baseline.json --format json --output artifacts/case3_incremental.json
+          python -m jlc_guard pr-comment examples/case2_power_buck_v2 --baseline examples/case2_power_buck_v1 --format md --output artifacts/case2_pr_comment.md
 
       - name: Run semantic diff between V1 and V2
         env:

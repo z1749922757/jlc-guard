@@ -9,6 +9,7 @@ from pathlib import Path
 
 from . import __version__
 from .agent import run_agent_review
+from .baseline import BaselineError, apply_baseline, apply_baseline_path, load_baseline, save_baseline
 from .config import PROFILES, ConfigError
 from .diff_engine import diff_projects, render_diff_markdown
 from .eda_bridge import doctor, list_sessions, search_api_docs, validate_format, verify_patch_apis
@@ -22,8 +23,11 @@ from .fix_planner import (
 from .llm_providers import list_providers
 from .mcp_server import serve_stdio
 from .parser import ProjectParseError, load_project
+from .pr_comment import render_pr_comment
+from .precommit import install_hook, run_pre_commit
 from .report_html import render_audit_html
 from .rules import RULE_CATALOG, run_audit
+from .sarif import render_sarif
 from .snapshots import SnapshotError, create_snapshot, list_snapshots, rollback_snapshot
 
 
@@ -50,6 +54,11 @@ def _format_audit_markdown(result: dict) -> str:
         f"- 工程指标：器件 {m['active_component_count']}（BOM {m.get('bom_component_count', m['active_component_count'])}），网络 {m['net_count']}，走线 {m['track_count']}，过孔 {m['via_count']}，焊盘 {m.get('pad_count', 0)}，LCSC 覆盖率 {m['lcsc_coverage_pct']}%",
         "",
     ]
+    if m.get("baseline_path"):
+        lines.insert(
+            5,
+            f"- Baseline：`{m['baseline_path']}`；已抑制 **{m.get('baseline_suppressed_count', 0)}**，已解决 **{m.get('baseline_resolved_count', 0)}**",
+        )
     if not result["findings"]:
         lines.append("没有待处理的 ERC/DFM/BOM/SI-PI 问题。")
         return "\n".join(lines) + "\n"
@@ -103,8 +112,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_audit = sub.add_parser("audit", help="离线审查 .eprj3 目录或 .epro/.epro2 归档包")
     p_audit.add_argument("project", help="工程路径 (.eprj3 目录 / .eprj3 文件 / .epro/.epro2 压缩包)")
     p_audit.add_argument("--strict", action="store_true", help="严格模式：警告也返回非零退出码")
-    p_audit.add_argument("--format", choices=["json", "md", "html"], default="md", help="输出格式")
+    p_audit.add_argument("--format", choices=["json", "md", "html", "sarif"], default="md", help="输出格式")
     p_audit.add_argument("--output", help="输出文件路径（不指定则打印到 stdout）")
+    p_audit.add_argument("--baseline", help="仅报告新增问题：接受 JSON 基线或 EasyEDA 工程")
+    p_audit.add_argument("--save-baseline", help="将当前活动问题保存为确定性的 JSON 基线")
 
     p_rules = sub.add_parser("rules", help="列出全部审查规则")
     p_rules.add_argument("--format", choices=["json", "md"], default="md", help="输出格式")
@@ -167,6 +178,32 @@ def build_parser() -> argparse.ArgumentParser:
     p_agent.add_argument("--format", choices=["json", "md", "html"], default="md", help="输出格式")
     p_agent.add_argument("--output", help="输出文件路径")
 
+    p_pr = sub.add_parser("pr-comment", help="生成 GitHub PR sticky review comment")
+    p_pr.add_argument("project", help="目标工程路径")
+    p_pr.add_argument("--baseline", help="旧版本工程或 JSON 基线")
+    p_pr.add_argument("--config", help="指定 TOML 配置文件")
+    p_pr.add_argument("--profile", choices=tuple(PROFILES), help="覆盖工艺档位")
+    p_pr.add_argument("--strict", action="store_true", help="严格模式")
+    p_pr.add_argument("--title", default="jlc-guard 硬件 PR 审查报告", help="PR 评论标题")
+    p_pr.add_argument("--format", choices=["md", "json"], default="md", help="输出格式")
+    p_pr.add_argument("--output", help="输出文件路径")
+    p_pr.add_argument("--fail-on-findings", action="store_true", help="有新增问题时返回 2")
+
+    p_pre = sub.add_parser("pre-commit", help="审查 Git staged 文件所属的 EasyEDA 工程")
+    p_pre.add_argument("files", nargs="*", help="改动的 EasyEDA 文件")
+    p_pre.add_argument("--staged", action="store_true", help="无文件传入时查询 git diff --cached")
+    p_pre.add_argument("--strict", action="store_true", help="严格模式")
+    p_pre.add_argument("--profile", choices=tuple(PROFILES), help="工艺档位")
+    p_pre.add_argument("--config", help="TOML 配置路径")
+    p_pre.add_argument("--baseline", help="指定基线 JSON/工程")
+    p_pre.add_argument("--no-baseline", action="store_true", help="禁用工程目录中的自动基线")
+
+    p_hook = sub.add_parser("install-hook", help="安装无需 pre-commit pip 包的 Git hook")
+    p_hook.add_argument("--repo", default=".", help="Git repository directory")
+    p_hook.add_argument("--strict", action="store_true", help="严格模式")
+    p_hook.add_argument("--profile", choices=tuple(PROFILES), help="工艺档位")
+    p_hook.add_argument("--config", help="TOML 配置路径")
+
     for command in (p_audit, p_fix, p_agent):
         command.add_argument("--config", help="指定 TOML 配置文件（默认查找工程目录下的 jlc-guard.toml）")
         command.add_argument("--profile", choices=tuple(PROFILES), help="覆盖配置中的工艺档位")
@@ -219,15 +256,81 @@ def main(argv: list[str] | None = None) -> int:
 
         if args.command == "audit":
             project = load_project(args.project)
-            audit = run_audit(project, strict=args.strict, config_path=args.config, profile=args.profile)
+            raw_audit = run_audit(project, strict=args.strict, config_path=args.config, profile=args.profile)
+            if args.save_baseline:
+                save_baseline(raw_audit, args.save_baseline)
+            audit = (
+                apply_baseline_path(
+                    raw_audit,
+                    args.baseline,
+                    strict=args.strict,
+                    config_path=args.config,
+                    profile=args.profile,
+                )
+                if args.baseline
+                else raw_audit
+            )
             if args.format == "json":
                 _write_output(json.dumps(audit.to_dict(), ensure_ascii=False, indent=2), args.output)
             elif args.format == "html":
                 plan = generate_fix_plan(audit)
                 _write_output(render_audit_html(audit, fix_plan=plan), args.output)
+            elif args.format == "sarif":
+                _write_output(render_sarif(audit, project=project), args.output)
             else:
                 _write_output(_format_audit_markdown(audit.to_dict()), args.output)
             return 0 if audit.passed else 2
+
+        if args.command == "pr-comment":
+            project = load_project(args.project)
+            raw_audit = run_audit(project, strict=args.strict, config_path=args.config, profile=args.profile)
+            baseline_result = None
+            semantic = None
+            if args.baseline:
+                baseline_findings, baseline_meta = load_baseline(
+                    args.baseline,
+                    strict=args.strict,
+                    config_path=args.config,
+                    profile=args.profile,
+                )
+                audit = apply_baseline(raw_audit, baseline_findings, baseline_path=args.baseline)
+                baseline_result = baseline_meta.get("audit_result")
+                if baseline_result is not None:
+                    semantic = diff_projects(load_project(args.baseline), project)
+            else:
+                audit = raw_audit
+            text = render_pr_comment(
+                audit,
+                raw_result=raw_audit,
+                baseline_result=baseline_result,
+                diff=semantic,
+                output_format=args.format,
+                title=args.title,
+            )
+            _write_output(text, args.output)
+            return 2 if args.fail_on_findings and not audit.passed else 0
+
+        if args.command == "pre-commit":
+            code, _ = run_pre_commit(
+                args.files,
+                staged=args.staged,
+                strict=args.strict,
+                profile=args.profile,
+                config_path=args.config,
+                baseline_path=args.baseline,
+                no_baseline=args.no_baseline,
+            )
+            return code
+
+        if args.command == "install-hook":
+            destination = install_hook(
+                args.repo,
+                strict=args.strict,
+                profile=args.profile,
+                config_path=args.config,
+            )
+            print(f"已安装 Git hook: {destination}")
+            return 0
 
         if args.command == "diff":
             old_p = load_project(args.old)
@@ -326,7 +429,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "mcp":
             return serve_stdio()
 
-    except (ProjectParseError, SnapshotError, ConfigError) as exc:
+    except (ProjectParseError, SnapshotError, ConfigError, BaselineError) as exc:
         print(f"[jlc-guard 错误] {exc}", file=sys.stderr)
         return 1
 
