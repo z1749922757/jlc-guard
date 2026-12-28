@@ -25,10 +25,11 @@ from .mcp_server import serve_stdio
 from .parser import ProjectParseError, load_project
 from .pr_comment import render_pr_comment
 from .precommit import install_hook, run_pre_commit
-from .report_html import render_audit_html
+from .report_html import render_audit_html, render_diff_html
 from .rules import RULE_CATALOG, run_audit
 from .sarif import render_sarif
 from .snapshots import SnapshotError, create_snapshot, list_snapshots, rollback_snapshot
+from .web_viewer import render_workbench_html, serve_workbench
 
 
 def _write_output(text: str, output: str | None) -> None:
@@ -125,7 +126,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_diff = sub.add_parser("diff", help="语义级对比两个工程版本")
     p_diff.add_argument("old", help="基线工程路径")
     p_diff.add_argument("new", help="目标工程路径")
-    p_diff.add_argument("--format", choices=["json", "md"], default="md", help="输出格式")
+    p_diff.add_argument("--format", choices=["json", "md", "html"], default="md", help="输出格式")
     p_diff.add_argument("--output", help="输出文件路径")
 
     # fix-plan
@@ -208,6 +209,15 @@ def build_parser() -> argparse.ArgumentParser:
         command.add_argument("--config", help="指定 TOML 配置文件（默认查找工程目录下的 jlc-guard.toml）")
         command.add_argument("--profile", choices=tuple(PROFILES), help="覆盖配置中的工艺档位")
 
+    # serve & viewer (v0.7 visual PCB workbench)
+    p_serve = sub.add_parser("serve", help="启动本地拖拽式可视化 PCB 审查与 V1→V2 叠加对比工作台")
+    p_serve.add_argument("--host", default="127.0.0.1", help="监听地址（默认 127.0.0.1）")
+    p_serve.add_argument("--port", type=int, default=8765, help="监听端口（默认 8765）")
+    p_serve.add_argument("--open", dest="open_browser", action="store_true", help="启动后自动打开默认浏览器")
+
+    p_viewer = sub.add_parser("viewer", help="导出纯前端离线拖拽式 PCB 预览 HTML 页面")
+    p_viewer.add_argument("--output", help="输出 HTML 文件路径（不指定则打印到 stdout）")
+
     # mcp
     sub.add_parser("mcp", help="以标准 MCP Server (stdio JSON-RPC 2.0) 模式启动")
 
@@ -274,7 +284,21 @@ def main(argv: list[str] | None = None) -> int:
                 _write_output(json.dumps(audit.to_dict(), ensure_ascii=False, indent=2), args.output)
             elif args.format == "html":
                 plan = generate_fix_plan(audit)
-                _write_output(render_audit_html(audit, fix_plan=plan), args.output)
+                base_proj = None
+                sem_diff = None
+                if args.baseline and not str(args.baseline).lower().endswith(".json"):
+                    base_proj = load_project(args.baseline)
+                    sem_diff = diff_projects(base_proj, project)
+                _write_output(
+                    render_audit_html(
+                        audit,
+                        fix_plan=plan,
+                        project=project,
+                        baseline_project=base_proj,
+                        diff=sem_diff,
+                    ),
+                    args.output,
+                )
             elif args.format == "sarif":
                 _write_output(render_sarif(audit, project=project), args.output)
             else:
@@ -338,6 +362,8 @@ def main(argv: list[str] | None = None) -> int:
             diff = diff_projects(old_p, new_p)
             if args.format == "json":
                 _write_output(json.dumps(diff, ensure_ascii=False, indent=2), args.output)
+            elif args.format == "html":
+                _write_output(render_diff_html(old_p, new_p, diff), args.output)
             else:
                 _write_output(render_diff_markdown(diff), args.output)
             return 0
@@ -405,12 +431,18 @@ def main(argv: list[str] | None = None) -> int:
             if args.format == "json":
                 _write_output(json.dumps(review, ensure_ascii=False, indent=2), args.output)
             elif args.format == "html":
+                proj_obj = load_project(args.project)
+                base_obj = load_project(args.baseline) if args.baseline else None
+                sem_diff = diff_projects(base_obj, proj_obj) if base_obj is not None else None
                 _write_output(
                     render_audit_html(
                         audit_obj,
                         fix_plan=review["fix_plan"],
                         analysis_md=review["analysis_markdown"],
                         agent_trace=review["agent_trace"],
+                        project=proj_obj,
+                        baseline_project=base_obj,
+                        diff=sem_diff,
                     ),
                     args.output,
                 )
@@ -425,6 +457,13 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 _write_output(text, args.output)
             return 0 if audit_obj.passed else 2
+
+        if args.command == "serve":
+            return serve_workbench(host=args.host, port=args.port, open_browser=args.open_browser)
+
+        if args.command == "viewer":
+            _write_output(render_workbench_html(server_mode=False), args.output)
+            return 0
 
         if args.command == "mcp":
             return serve_stdio()
