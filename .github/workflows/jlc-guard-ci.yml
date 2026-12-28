@@ -41,7 +41,10 @@ jobs:
       - name: Run semantic diff between V1 and V2
         env:
           PYTHONPATH: src
-        run: python -m jlc_guard diff examples/case2_power_buck_v1 examples/case2_power_buck_v2 --format md --output artifacts/diff_v1_v2.md
+        run: |
+          python -m jlc_guard diff examples/case2_power_buck_v1 examples/case2_power_buck_v2 --format md --output artifacts/diff_v1_v2.md
+          python -m jlc_guard diff examples/case2_power_buck_v1 examples/case2_power_buck_v2 --format html --output artifacts/diff_v1_v2_overlay.html
+          python -m jlc_guard viewer --output artifacts/jlc_guard_offline_viewer.html
 
       - name: Upload audit artifacts
         uses: actions/upload-artifact@v7

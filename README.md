@@ -134,6 +134,26 @@ python -m jlc_guard pre-commit --staged --strict
 
 ---
 
+## v0.7 可视化 PCB 审查看板与拖拽工作台
+
+无需安装任何第三方前端框架或桌面软件，直接在浏览器中交互式查看 PCB 铜箔、定位违规图元与对比版本差异：
+
+```powershell
+# 1. 生成内嵌交互式 SVG PCB 看板的审查报告（点击问题行自动缩放高亮对应走线/焊盘/过孔）
+python -m jlc_guard audit tests/fixtures/real/esphome_weather.epro2 --format html --output artifacts/weather_pcb.html
+
+# 2. 生成 V1 → V2 叠加对比看板（新增标绿、删除标红、修改标橙，支持「叠加 / 仅变更 / 仅 V1 / 仅 V2」切换）
+python -m jlc_guard diff examples/case2_power_buck_v1 examples/case2_power_buck_v2 --format html --output artifacts/diff_v1_v2.html
+
+# 3. 启动本地轻量拖拽工作台（支持直接拖入 .epro / .epro2 归档或整个 .eprj3 文件夹进行 20 规则审查与 V1→V2 叠加对比）
+python -m jlc_guard serve --port 8765 --open
+
+# 4. 导出纯前端离线拖拽预览页（无需 Python 服务，双击打开即可拖入 .epcb2 / .epcb 渲染 PCB）
+python -m jlc_guard viewer --output artifacts/jlc_guard_viewer.html
+```
+
+---
+
 ## 5 个构造测试案例 + 4 个真实开源工程回归集
 
 - **构造测试案例**：由 [scripts/generate_examples.py](scripts/generate_examples.py) 按官方 V3/V2 格式生成，覆盖缺陷检出、语义 Diff、严格通过、损坏归档与 V2 兼容。

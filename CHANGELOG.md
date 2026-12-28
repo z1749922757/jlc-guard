@@ -4,7 +4,17 @@
 
 ## [Unreleased]
 
-- 准备进入 v0.7 可视化 PCB 审查看板（SVG 焊盘/走线/过孔高亮定位、V1→V2 叠加对比与拖拽查看）
+- 准备进入 v0.8 文档终稿、打包与演示视频录制
+
+## [0.7.0] - 2026-12-28
+
+> 完成路线图 `v0.7` 里程碑：可视化 PCB 审查看板、V1→V2 叠加对比视图与拖拽式网页工作台。
+
+- 新增交互式 SVG PCB 场景与定位引擎 [src/jlc_guard/pcb_svg.py](src/jlc_guard/pcb_svg.py)：精确渲染顶层/底层/内层铜箔走线、旋转圆角/通孔焊盘、过孔钻孔、丝印文本、器件位号以及带真实圆弧的板框轮廓；自动将全部 20 条规则的告警精准映射至对应图元/网络/晶振测距对
+- 升级独立 HTML 报告 [src/jlc_guard/report_html.py](src/jlc_guard/report_html.py)：在 `audit --format html` 与 `agent --format html` 中嵌入可滚轮缩放、拖拽平移、分层显隐开关的 SVG PCB 审查看板，支持点击问题行自动缩放定位并脉冲高亮对应图元、点击 PCB 图元反向高亮关联问题
+- 新增 V1 → V2 叠加对比看板（`jlc-guard diff <v1> <v2> --format html` 及基线报告叠加页签）：新增图元标绿、删除图元标红、修改图元标橙并附参数变更说明，支持「叠加对比 / 仅看变更 / 仅 V1 / 仅 V2」四种视图切换
+- 新增拖拽式网页工作台与本地轻量服务 [src/jlc_guard/web_viewer.py](src/jlc_guard/web_viewer.py)：新增 `jlc-guard serve`（基于标准库 `ThreadingHTTPServer`，支持拖入 `.epro`/`.epro2` 归档或整个 `.eprj3` 文件夹直接调用 20 条全量规则与 V1→V2 叠加对比，含 50 MB 大小限制与路径穿越拦截）与 `jlc-guard viewer`（导出纯前端离线拖拽预览 HTML）
+- 新增 7 项 v0.7 单元与端到端 HTTP 服务集成测试 [tests/test_v07_visual_board.py](tests/test_v07_visual_board.py)（全量 **85 项测试**通过，已验证 4 个真实开源工程 SVG 渲染与点击定位）
 
 ## [0.6.0] - 2026-12-27
 
