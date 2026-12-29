@@ -68,7 +68,13 @@ def main() -> int:
 
     # Markdown relative link integrity check
     link_count = 0
-    for doc_file in (ROOT / "README.md", ROOT / "ACCEPTANCE.md", ROOT / "ROADMAP.md", ROOT / "docs" / "demo-video-script.md"):
+    for doc_file in (
+        ROOT / "README.md",
+        ROOT / "ACCEPTANCE.md",
+        ROOT / "ROADMAP.md",
+        ROOT / "docs" / "demo-video-script.md",
+        ROOT / "docs" / "submission-checklist.md",
+    ):
         assert doc_file.exists(), f"Missing required doc: {doc_file}"
         link_count += _verify_markdown_links(doc_file)
     checks.append(("DOCS", f"核心文档齐全且 {link_count} 条相对链接全部有效"))
