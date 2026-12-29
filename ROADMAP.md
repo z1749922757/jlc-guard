@@ -119,16 +119,16 @@
 
 ---
 
-## v0.8 · 文档、视频、打包（2/04 – 2/09）
+## v0.8 · 文档、视频、打包（2/04 – 2/09，文档与打包已就绪，待录屏）
 
 ### 目标
 补齐全部参赛提交材料，确保工程复现体验流畅。
 
 ### 任务
-- [ ] 定稿 `README.md`（架构图、与现有项目差异对比、真实工程实测结果、局限性坦白说明）
-- [ ] 定稿 `ACCEPTANCE.md` 目标验收表，每项均对应一条可复现命令
-- [ ] （可选）打包发布到 PyPI（支持 `pip install jlc-guard`）
-- [ ] 录制演示视频（痛点 → 真实工程审查 → Agent 推理轨迹 → 在线修复闭环 → PR 机器人 → 可视化看板）
+- [x] 定稿 `README.md`（Mermaid 架构图、3 维度差异对比表、4 个真实开源工程与 6 厂商模型实测结果、5 条局限性坦白说明）
+- [x] 定稿 `ACCEPTANCE.md` 目标验收表（AC-01 ~ AC-13 逐条附可复现命令，并新增一键自动化自检脚本 [scripts/verify_acceptance.py](scripts/verify_acceptance.py) 与全案例脚本 [scripts/run_all_cases.ps1](scripts/run_all_cases.ps1)）
+- [x] 完善 PyPI 打包元数据（`pyproject.toml` `0.8.0`、作者/URL/分类/Markdown README 声明）并通过离线标准 Wheel 构建与包体完整性检查（`jlc_guard-0.8.0-py3-none-any.whl`；上传 PyPI 可按需使用作者 Token 执行）
+- [ ] 录制演示视频（痛点 → 真实工程审查 → Agent 推理轨迹 → 在线修复闭环 → PR 机器人 → 可视化看板 → 异常处理；已完成全流程分镜、旁白与可复制命令脚本 [docs/demo-video-script.md](docs/demo-video-script.md)，待作者完成实机录屏与发布）
 
 ### 验收标准
 所有文档与复现命令逐条验证通过，演示视频清晰呈现真实运行与异常处理。

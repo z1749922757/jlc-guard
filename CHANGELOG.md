@@ -4,7 +4,17 @@
 
 ## [Unreleased]
 
-- 准备进入 v0.8 文档终稿、打包与演示视频录制
+- 准备进入 v1.0 演示视频录屏发布、赛规终检与最终版本冻结
+
+## [0.8.0] - 2026-12-29
+
+> 完成路线图 `v0.8` 文档、复现脚本、演示分镜、CI 打包检查与标准 Wheel 验证（演示视频实机录屏与 B 站发布待作者配合完成）。
+
+- 定稿 [README.md](README.md)：新增 Mermaid 全链路系统架构图、与现有桌面 MCP 插件及传统 EDA DRC 的差异对比矩阵、4 个真实开源工程与 6 家大模型厂商实测摘要、全命令速查、可复用 GitHub Action/MCP 接入示例以及 5 条局限性坦白说明
+- 定稿 [ACCEPTANCE.md](ACCEPTANCE.md) 目标验收表（`AC-01` ~ `AC-13`），逐条补充一键可复现命令，并新增全自动验收、版本一致性、文档相对链接完整性与标准 Wheel 打包验证脚本 [scripts/verify_acceptance.py](scripts/verify_acceptance.py)
+- 编写参赛演示视频分镜、旁白与可复制实机命令脚本 [docs/demo-video-script.md](docs/demo-video-script.md)（覆盖 7 幕流程：痛点、真实工程双档位审查、Agent 推理轨迹、安全修复与 SHA-256 回滚、PR 机器人与 SARIF/基线、SVG PCB 可视化看板与 V1→V2 叠加、损坏归档异常处理，并附 B 站投稿清单）
+- 扩展一键案例脚本 [scripts/run_all_cases.ps1](scripts/run_all_cases.ps1) 至 Cases 0–8（补充 20 条规则目录与真实工程双档位、SARIF/基线/PR 评论、SVG 叠加 Diff 与离线预览页生成，并增加退出码断言汇总）
+- 完善 PyPI 规范打包元数据 [pyproject.toml](pyproject.toml) 并升级版本至 `0.8.0`（含 `authors`、`[project.urls]`、`readme` `text/markdown` 声明与完整 classifiers），在 [.github/workflows/jlc-guard-ci.yml](.github/workflows/jlc-guard-ci.yml) 中接入 `verify_acceptance.py` 与 `jlc-guard` 控制台入口安装冒烟校验
 
 ## [0.7.0] - 2026-12-28
 
