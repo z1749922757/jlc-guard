@@ -222,4 +222,5 @@ jlc-guard rollback <你的.eprj3目录>
 - 6 厂商大模型实测报告：[docs/model-compat.md](docs/model-compat.md)
 - 嘉立创EDA CLI 在线修复实测：[docs/cli-apply-verification.md](docs/cli-apply-verification.md)
 - 演示视频分镜与录屏脚本：[docs/demo-video-script.md](docs/demo-video-script.md)
+- 参赛提交前终检清单：[docs/submission-checklist.md](docs/submission-checklist.md)
 - 开源协议：[MIT License](LICENSE)
