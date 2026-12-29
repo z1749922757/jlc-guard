@@ -23,6 +23,14 @@ jobs:
           PYTHONPATH: src
         run: python -m unittest discover -s tests -v
 
+      - name: Run full acceptance, doc-link & wheel packaging verification
+        run: |
+          python -m pip install --disable-pip-version-check --upgrade setuptools wheel
+          python scripts/verify_acceptance.py
+          python -m pip install --disable-pip-version-check --no-deps --no-build-isolation .
+          jlc-guard --version
+          jlc-guard rules --format json > /dev/null
+
       - name: Run offline audit on sample & real EasyEDA Pro projects
         env:
           PYTHONPATH: src
