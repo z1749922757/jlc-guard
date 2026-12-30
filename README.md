@@ -1,6 +1,8 @@
 # jlc-guard · 面向嘉立创EDA专业版的离线硬件质检、语义 Diff、可视化看板与 AI 闭环 Agent
 
-`#嘉立创EDA AI生态热身赛` · **Python >= 3.10** · **零强制第三方运行时依赖** · **MIT License** · **20 条规则 / 85 项自动化测试 / 6 家大模型实测**
+`#嘉立创EDA AI生态热身赛` · **v1.0.0** · **Python 3.10–3.13** · **零强制第三方运行时依赖** · **MIT License** · **20 条规则 / 85 项自动化测试 / 6 家大模型实测**
+
+> 🎬 **实机演示视频（B 站 1080p，含配音字幕）**：[点击观看完整 3 分 53 秒实机演示（BV1yq21zqEzj）](https://www.bilibili.com/video/BV1yq21zqEzj/)（短链：[b23.tv/8JQWPWD](https://b23.tv/8JQWPWD)）
 
 **jlc-guard** 是面向 **嘉立创EDA专业版（`.eprj3` / `.epro` / `.epro2` / `lceda-pro` CLI / MCP）** 的开源 **“硬件界 ESLint + Git PR 审查机器人 + 可视化 PCB 看板 + 安全修复闭环 Agent”**。
 
@@ -149,7 +151,7 @@ jlc-guard rollback <你的.eprj3目录>
 ### GitHub Action（在 PR 中自动评论语义 Diff 与新增问题）
 
 ```yaml
-- uses: z1749922757/jlc-guard@v0.8.0
+- uses: z1749922757/jlc-guard@v1.0.0
   with:
     project-path: boards/Power
     base-ref: origin/${{ github.base_ref }}
@@ -221,6 +223,7 @@ jlc-guard rollback <你的.eprj3目录>
 - 真实工程差异分析：[docs/real-project-audit-notes.md](docs/real-project-audit-notes.md)
 - 6 厂商大模型实测报告：[docs/model-compat.md](docs/model-compat.md)
 - 嘉立创EDA CLI 在线修复实测：[docs/cli-apply-verification.md](docs/cli-apply-verification.md)
+- 实机演示视频（B 站 1080p）：[BV1yq21zqEzj](https://www.bilibili.com/video/BV1yq21zqEzj/)（短链：[b23.tv/8JQWPWD](https://b23.tv/8JQWPWD)）
 - 演示视频分镜与录屏脚本：[docs/demo-video-script.md](docs/demo-video-script.md)
 - 参赛提交前终检清单：[docs/submission-checklist.md](docs/submission-checklist.md)
 - 开源协议：[MIT License](LICENSE)
