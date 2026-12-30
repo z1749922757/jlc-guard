@@ -24,7 +24,7 @@ from jlc_guard.mcp_server import TOOLS, handle_request
 from jlc_guard.models import BoardOutlineSegment, Component, NetConnection, Pad, ProjectData, Track, Via
 from jlc_guard.parser import load_project
 from jlc_guard.report_html import render_audit_html
-from jlc_guard.rules import RULE_CATALOG, ipc2221_min_width_mil, run_audit
+from jlc_guard.rules import RULE_CATALOG, _parse_capacitance_nf, ipc2221_min_width_mil, run_audit
 
 REAL = ROOT / "tests" / "fixtures" / "real"
 CLEAN = ROOT / "examples" / "case3_sensor_clean"
@@ -215,6 +215,20 @@ class TestRuleCases(ProjectTest):
         self.check_rule("JLC-SIPI-001", False)
         self.project.components[1].value = "10pF"
         self.check_rule("JLC-SIPI-001", True)
+        # Prefixed small caps must still be parsed as < 10nF and trigger JLC-SIPI-001
+        for small_val in ("50V 10pF", "NP0 22pF", "C0402 10pF", "X7R 4.7nF", "220"):
+            with self.subTest(value=small_val):
+                self.project.components[1].value = small_val
+                self.check_rule("JLC-SIPI-001", True)
+        # Valid prefixed, RKM, and EIA-3 decoupling caps must satisfy JLC-SIPI-001
+        for valid_val in ("X7R 100nF", "16V 0.1uF", "4u7", "104"):
+            with self.subTest(value=valid_val):
+                self.project.components[1].value = valid_val
+                self.check_rule("JLC-SIPI-001", False)
+        self.assertAlmostEqual(_parse_capacitance_nf("50V 10pF"), 0.01)
+        self.assertAlmostEqual(_parse_capacitance_nf("NP0 22pF"), 0.022)
+        self.assertAlmostEqual(_parse_capacitance_nf("4u7"), 4700.0)
+        self.assertAlmostEqual(_parse_capacitance_nf("104"), 100.0)
 
     def test_sipi_002(self) -> None:
         self.config.write_text('[net_classes.signal]\npatterns=["SIG"]\ncurrent_a=1.0', encoding="utf-8")
@@ -532,6 +546,33 @@ class TestBoardParsing(ProjectTest):
         self.assertEqual(len(project.board_outline_segments), 10)
         self.assertEqual(sum(segment.sweep_deg == 180 for segment in project.board_outline_segments), 2)
         self.assertTrue(run_audit(project, strict=True).passed)
+
+    def test_v2_real_pad_shape_and_multiboard_silkscreen_isolation(self) -> None:
+        pcb_a = self.directory / "board_a.epcb"
+        pcb_b = self.directory / "board_b.epcb"
+        pcb_a.write_text("\n".join(json.dumps(row) for row in [
+            ["DOCTYPE", "PCB"],
+            ["TRACK", "t_a", 0, "SIG", 1, 0, 0, 100, 0, 6],
+            # Real V2 PAD format: rotated 90 deg RECT (40x10 -> vertical 10x40), y=24 -> y in [4, 44], gap to track top y=3 is 1 mil < 5 mil
+            ["PAD", "pad_a", 0, "GND", 1, "1", 50, 24, 90, None, ["RECT", 40, 10, 0]],
+            # Silkscreen at y=35 hits rotated vertical pad [4, 44] (would miss unrotated [19, 29])
+            ["STRING", "s_a", 0, 3, 48, 35, "R1", "default", 20],
+            ["RECT", "out_a", "", 11, -20, 120, 140, 140],
+        ]), encoding="utf-8")
+        pcb_b.write_text("\n".join(json.dumps(row) for row in [
+            ["DOCTYPE", "PCB"],
+            # Silkscreen at same coordinate as pad_a center, but on a different PCB group -> must NOT overlap pad_a
+            ["STRING", "s_b", 0, 3, 45, 20, "U1", "default", 40],
+            ["RECT", "out_b", "", 11, -20, 120, 140, 140],
+        ]), encoding="utf-8")
+        project = load_project(self.directory)
+        self.assertEqual(len(project.pads), 1)
+        self.assertEqual(project.pads[0].pad_type, "RECT")
+        self.assertEqual(project.pads[0].angle_deg, 90.0)
+        self.assertEqual(project.silkscreen_on_pad_count, 1)
+        self.assertEqual(project.silkscreen_overlaps[0].silkscreen_id, "s_a")
+        result = run_audit(project)
+        self.assertIn("JLC-DFM-007", {f.rule_id for f in result.findings})
 
 
 class TestInterfaces(ProjectTest):

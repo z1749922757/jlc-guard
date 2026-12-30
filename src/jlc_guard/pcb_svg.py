@@ -15,7 +15,12 @@ THROUGH_HOLE_LAYERS = {11, 12}
 def safe_json_for_script(payload: Any) -> str:
     """Serialize JSON safely for inline HTML <script> tags without XSS breakouts."""
     raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), default=str)
-    return raw.replace("</", "<\\/").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+    return (
+        raw.replace("</", "<\\/")
+        .replace("<!--", "<\\!--")
+        .replace("\u2028", "\\u2028")
+        .replace("\u2029", "\\u2029")
+    )
 
 
 def _r(value: float, digits: int = 2) -> float:
@@ -79,6 +84,7 @@ def _serialize_via(via: Via, status: str = "normal") -> dict[str, Any]:
         "d": _r(max(via.diameter_mil, 4.0)),
         "raw_d": _r(via.diameter_mil),
         "drill": _r(max(via.drill_mil, 0.0)),
+        "pcb": via.pcb_group,
         "status": status,
     }
 

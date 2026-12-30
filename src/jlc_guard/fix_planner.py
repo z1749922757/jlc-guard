@@ -249,6 +249,13 @@ def _extract_source_patch_spec(action: dict[str, Any]) -> tuple[str, dict[str, f
     return None
 
 
+_SOURCE_FIELD_ALIASES: dict[str, tuple[str, ...]] = {
+    "width": ("width", "widthMil", "width_mil"),
+    "holeDiameter": ("holeDiameter", "drillMil", "drill_mil", "drill"),
+    "viaDiameter": ("viaDiameter", "diameterMil", "diameter_mil", "diameter"),
+}
+
+
 def _apply_source_patches_to_eprj3(
     proj_dir: Path,
     plan: dict[str, Any],
@@ -303,7 +310,20 @@ def _apply_source_patches_to_eprj3(
     for pcb_file in pcb_files:
         raw_lines = pcb_file.read_text(encoding="utf-8", errors="replace").splitlines()
         # Locate PCB sub-document latest state & max ticket per (type, id)
-        in_pcb = False
+        has_dochead = False
+        for line in raw_lines:
+            if "||" not in line:
+                continue
+            o_str, _ = line.split("||", 1)
+            try:
+                oj = json.loads(o_str)
+            except json.JSONDecodeError:
+                continue
+            if str(oj.get("type") or "").upper() in {"DOCHEAD", "DOCTYPE"}:
+                has_dochead = True
+                break
+
+        in_pcb = not has_dochead
         max_ticket = 1
         latest: dict[tuple[str, str], tuple[int, dict[str, Any]]] = {}
         pcb_end_index = len(raw_lines)
@@ -361,8 +381,13 @@ def _apply_source_patches_to_eprj3(
             after_vals: dict[str, Any] = {}
             for _act, updates in items:
                 for field_name, new_val in updates.items():
-                    before_vals[field_name] = updated_obj.get(field_name)
+                    aliases = _SOURCE_FIELD_ALIASES.get(field_name, (field_name,))
+                    prev_val = next((updated_obj[k] for k in aliases if k in updated_obj), updated_obj.get(field_name))
+                    before_vals[field_name] = prev_val
                     updated_obj[field_name] = new_val
+                    for alias in aliases:
+                        if alias != field_name and alias in updated_obj:
+                            updated_obj[alias] = new_val
                     after_vals[field_name] = new_val
             outer = {"type": rec_type, "ticket": next_ticket, "id": rid}
             next_ticket += 1
@@ -583,6 +608,15 @@ def apply_fix_plan(
                     gate_failed = True
             if gate_failed:
                 rb_res = rollback_snapshot(proj_dir, snapshot_meta["snapshot_id"]) if snapshot_meta else None
+                rolled_back_count = 0
+                if rb_res:
+                    for item in results:
+                        if item.get("status") == "applied":
+                            item["status"] = "rolled_back"
+                            rolled_back_count += 1
+                failed_count = sum(1 for r in results if r["status"] == "failed")
+                skipped_manual = sum(1 for r in results if r["status"] == "skipped_manual")
+                applied_remaining = sum(1 for r in results if r["status"] == "applied")
                 return {
                     "ok": False,
                     "dry_run": False,
@@ -590,7 +624,13 @@ def apply_fix_plan(
                     "fallback_note": fallback_note,
                     "snapshot": snapshot_meta,
                     "auto_rolled_back": bool(rb_res),
+                    "disk_flushed": False if rb_res else disk_flushed,
                     "format_validations": format_validations,
+                    "total": len(results),
+                    "applied": applied_remaining,
+                    "rolled_back": rolled_back_count,
+                    "failed": failed_count,
+                    "skipped_manual": skipped_manual,
                     "error": "官方 `lceda-pro format validate` 校验未通过，已自动回滚执行前快照！",
                     "results": results,
                 }
@@ -695,6 +735,13 @@ def render_fix_plan_markdown(plan: dict[str, Any]) -> str:
 
 def render_apply_report_markdown(plan: dict[str, Any], execution: dict[str, Any]) -> str:
     """Render live CLI apply results with Before vs After audit comparison."""
+    rolled_back = execution.get("rolled_back", 0)
+    patch_stats = (
+        f"- 补丁统计：成功 **{execution.get('applied', 0)}** / 已回滚 **{rolled_back}** / "
+        f"失败 **{execution.get('failed', 0)}** / 跳过人工 **{execution.get('skipped_manual', 0)}**"
+        if rolled_back
+        else f"- 补丁统计：成功 **{execution.get('applied', 0)}** / 失败 **{execution.get('failed', 0)}** / 跳过人工 **{execution.get('skipped_manual', 0)}**"
+    )
     lines = [
         f"# 在线修复闭环执行报告：{plan['project_name']}",
         "",
@@ -703,16 +750,24 @@ def render_apply_report_markdown(plan: dict[str, Any], execution: dict[str, Any]
         f"- 执行引擎：`{execution.get('engine', 'auto')}`",
         f"- 会话 ID：`{execution.get('session_id') or '-'}`（自动打开：{'是' if execution.get('opened_session') else '否'}）",
         f"- 磁盘落盘校验：**{'已落盘' if execution.get('disk_flushed') else '未检测到变化'}**",
-        f"- 补丁统计：成功 **{execution.get('applied', 0)}** / 失败 **{execution.get('failed', 0)}** / 跳过人工 **{execution.get('skipped_manual', 0)}**",
+        patch_stats,
     ]
     if execution.get("fallback_note"):
         lines.append(f"- 引擎回退说明：{execution['fallback_note']}")
     if execution.get("format_validations"):
         fv = execution["format_validations"]
         fv_ok = all(item.get("ok") for item in fv)
-        lines.append(f"- 官方 `format validate` 门控：**{'全部通过' if fv_ok else '校验失败'}**（{len(fv)} 个文件）")
+        summary_details = []
+        for item in fv:
+            sm = item.get("summary")
+            if isinstance(sm, dict) and not item.get("ok"):
+                summary_details.append(
+                    f"{item.get('file', '?')}: error={sm.get('error', '?')}, warning={sm.get('warning', '?')}"
+                )
+        extra = f"（{'；'.join(summary_details)}）" if summary_details else ""
+        lines.append(f"- 官方 `format validate` 门控：**{'全部通过' if fv_ok else '校验失败'}**（{len(fv)} 个文件）{extra}")
     if execution.get("error"):
-        lines.append(f"- 错误详情：`{execution['error']}`")
+        lines.append(f"- 错误详情：{execution['error']}")
     snap = execution.get("snapshot")
     if isinstance(snap, dict):
         lines.append(f"- 执行前快照：`{snap.get('snapshot_id')}`（{snap.get('file_count')} 个文件，可用 `jlc-guard rollback` 一键恢复）")

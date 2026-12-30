@@ -20,7 +20,12 @@ IC_DESIGNATOR_RE = re.compile(r"^(U|IC)\d+", re.IGNORECASE)
 CAP_DESIGNATOR_RE = re.compile(r"^C\d+", re.IGNORECASE)
 NON_BOM_DESIGNATOR_RE = re.compile(r"^(TP|H|MH|M|FID|MARK|NT|LOGO)\d*$", re.IGNORECASE)
 GROUND_NET_RE = re.compile(r"^(GND|AGND|DGND|PGND|VSS|0V|COM)$", re.IGNORECASE)
-CAP_VALUE_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(p|n|u|µ|μ|m)?f?", re.IGNORECASE)
+CAP_VALUE_RE = re.compile(
+    r"(?<![A-Za-z0-9.])(\d+(?:\.\d+)?)\s*(?:(p|n|u|µ|μ)f?|(m)?f)(?![A-Za-z0-9])",
+    re.IGNORECASE,
+)
+CAP_RKM_RE = re.compile(r"(?<![A-Za-z0-9.])(\d+)(p|n|u|µ|μ)(\d+)(?![A-Za-z0-9])", re.IGNORECASE)
+CAP_EIA3_RE = re.compile(r"^([1-9]\d)([0-6])$")
 
 MIN_DECOUPLING_CAP_NF = 10.0  # >= 0.01 uF (filters out e.g. 10pF crystal/RF caps)
 
@@ -99,22 +104,40 @@ def _is_ground_net(net_name: str) -> bool:
 
 
 def _parse_capacitance_nf(value: str) -> float | None:
-    """Parse a capacitor value string (e.g. '100nF', '0.1uF', '10pF') into nanofarads."""
+    """Parse a capacitor value string (e.g. '100nF', '50V 10pF', '4u7', '104') into nanofarads."""
     if not value:
         return None
-    m = CAP_VALUE_RE.search(value.strip())
-    if not m:
-        return None
-    num = float(m.group(1))
-    unit = (m.group(2) or "").lower()
-    if unit == "p":
-        return num / 1000.0
-    if unit == "n":
-        return num
-    if unit in {"u", "µ", "μ"}:
-        return num * 1000.0
-    if unit == "m":
-        return num * 1_000_000.0
+    stripped = value.strip()
+    m = CAP_VALUE_RE.search(stripped)
+    if m:
+        num = float(m.group(1))
+        unit = (m.group(2) or m.group(3) or "").lower()
+        if unit == "p":
+            return num / 1000.0
+        if unit == "n":
+            return num
+        if unit in {"u", "µ", "μ"}:
+            return num * 1000.0
+        if unit == "m":
+            return num * 1_000_000.0
+        return num * 1_000_000_000.0  # Farads (e.g. 1F supercap)
+
+    rkm = CAP_RKM_RE.search(stripped)
+    if rkm:
+        num = float(f"{rkm.group(1)}.{rkm.group(3)}")
+        unit = rkm.group(2).lower()
+        if unit == "p":
+            return num / 1000.0
+        if unit == "n":
+            return num
+        if unit in {"u", "µ", "μ"}:
+            return num * 1000.0
+
+    eia = CAP_EIA3_RE.fullmatch(stripped)
+    if eia:
+        pf = int(eia.group(1)) * (10 ** int(eia.group(2)))
+        return pf / 1000.0
+
     # Ambiguous unitless number
     return None
 

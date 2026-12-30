@@ -6,7 +6,7 @@ import hashlib
 import json
 import shutil
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 SNAPSHOT_DIR_NAME = ".jlc-guard-snapshots"
@@ -14,6 +14,29 @@ SNAPSHOT_DIR_NAME = ".jlc-guard-snapshots"
 
 class SnapshotError(RuntimeError):
     """Raised when snapshot creation or rollback fails."""
+
+
+def _safe_snapshot_id(snapshot_id: str) -> str:
+    cleaned = str(snapshot_id or "").strip()
+    if not cleaned or "/" in cleaned or "\\" in cleaned or ":" in cleaned or cleaned in {".", ".."} or "\x00" in cleaned:
+        raise SnapshotError(f"非法的快照 ID: {snapshot_id!r}")
+    return cleaned
+
+
+def _safe_relative_target(root: Path, rel_posix: str) -> Path:
+    cleaned = str(rel_posix or "").replace("\\", "/").strip()
+    if not cleaned or cleaned.startswith("/") or "\x00" in cleaned:
+        raise SnapshotError(f"拒绝不安全的快照文件路径: {rel_posix!r}")
+    parts = [p for p in cleaned.split("/") if p not in {"", "."}]
+    if not parts or any(p == ".." or ":" in p for p in parts):
+        raise SnapshotError(f"拒绝越界的快照文件路径: {rel_posix!r}")
+    resolved_root = root.resolve()
+    dest = (resolved_root / Path(*PurePosixPath(*parts).parts)).resolve()
+    try:
+        dest.relative_to(resolved_root)
+    except ValueError as exc:
+        raise SnapshotError(f"检测到快照路径穿越: {rel_posix!r}") from exc
+    return dest
 
 
 def _sha256(path: Path) -> str:
@@ -48,11 +71,18 @@ def create_snapshot(
     files_dir.mkdir(parents=True, exist_ok=True)
 
     file_hashes: dict[str, str] = {}
+    resolved_proj = proj_dir.resolve()
     for src in sorted(proj_dir.rglob("*")):
         rel = src.relative_to(proj_dir)
         if SNAPSHOT_DIR_NAME in rel.parts or ".git" in rel.parts:
             continue
+        if src.is_symlink():
+            continue
         if src.is_file():
+            try:
+                src.resolve().relative_to(resolved_proj)
+            except ValueError:
+                continue
             dest = files_dir / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dest)
@@ -105,12 +135,29 @@ def rollback_snapshot(
     else:
         chosen = snapshots[0]
 
-    sid = str(chosen["snapshot_id"])
-    files_dir = proj_dir / SNAPSHOT_DIR_NAME / sid / "files"
+    sid = _safe_snapshot_id(str(chosen.get("snapshot_id") or ""))
+    snap_root = (proj_dir / SNAPSHOT_DIR_NAME).resolve()
+    files_dir = (snap_root / sid / "files").resolve()
+    try:
+        files_dir.relative_to(snap_root)
+    except ValueError as exc:
+        raise SnapshotError(f"快照 `{sid}` 路径越界。") from exc
     if not files_dir.is_dir():
         raise SnapshotError(f"快照 `{sid}` 缺少 files 目录，可能已损坏。")
 
     expected_files: dict[str, str] = chosen.get("files", {})
+    if not isinstance(expected_files, dict):
+        raise SnapshotError(f"快照 `{sid}` 文件清单格式无效。")
+
+    # Validate all manifest paths upfront before mutating anything on disk
+    validated_entries: list[tuple[str, Path, Path, str]] = []
+    for rel_posix, expected_hash in sorted(expected_files.items()):
+        src = _safe_relative_target(files_dir, rel_posix)
+        dest = _safe_relative_target(proj_dir, rel_posix)
+        if src.is_symlink() or not src.is_file():
+            raise SnapshotError(f"快照 `{sid}` 缺失或包含非法文件: {rel_posix}")
+        validated_entries.append((rel_posix, src, dest, str(expected_hash)))
+
     restored: list[str] = []
     removed: list[str] = []
 
@@ -119,16 +166,16 @@ def rollback_snapshot(
         rel = cur.relative_to(proj_dir)
         if SNAPSHOT_DIR_NAME in rel.parts or ".git" in rel.parts:
             continue
+        if cur.is_symlink():
+            continue
         if cur.is_file() and rel.as_posix() not in expected_files:
             cur.unlink()
             removed.append(rel.as_posix())
 
     # Restore snapshot files and verify SHA-256 integrity
-    for rel_posix, expected_hash in sorted(expected_files.items()):
-        src = files_dir / rel_posix
-        if not src.exists():
-            raise SnapshotError(f"快照 `{sid}` 缺失文件: {rel_posix}")
-        dest = proj_dir / rel_posix
+    for rel_posix, src, dest, expected_hash in validated_entries:
+        if dest.is_symlink():
+            raise SnapshotError(f"拒绝覆盖软链接目标: {rel_posix}")
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, dest)
         actual_hash = _sha256(dest)

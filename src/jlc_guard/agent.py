@@ -367,12 +367,20 @@ def _offline_reasoning(
         ]
         if baseline_diff and baseline_diff.get("has_changes"):
             s = baseline_diff["summary"]
-            added_c = [c.get("designator", "") for c in baseline_diff.get("components", {}).get("added", [])]
-            removed_c = [c.get("designator", "") for c in baseline_diff.get("components", {}).get("removed", [])]
-            mod_c = [c.get("designator", "") for c in baseline_diff.get("components", {}).get("modified", [])]
-            added_n = baseline_diff.get("nets", {}).get("added", [])
-            mod_t = [t.get("id", "") for t in baseline_diff.get("tracks", {}).get("modified", [])]
-            mod_v = [v.get("id", "") for v in baseline_diff.get("vias", {}).get("modified", [])]
+            added_c = [d for c in baseline_diff.get("components", {}).get("added", []) if (d := c.get("designator"))]
+            removed_c = [d for c in baseline_diff.get("components", {}).get("removed", []) if (d := c.get("designator"))]
+            mod_c = [d for c in baseline_diff.get("components", {}).get("modified", []) if (d := c.get("designator"))]
+            added_n = [n for n in baseline_diff.get("nets", {}).get("added", []) if n]
+            mod_t = [
+                tid
+                for t in baseline_diff.get("tracks", {}).get("modified", [])
+                if (tid := t.get("primitive_id") or t.get("id"))
+            ]
+            mod_v = [
+                vid
+                for v in baseline_diff.get("vias", {}).get("modified", [])
+                if (vid := v.get("primitive_id") or v.get("id"))
+            ]
             lines.append(
                 f"版本对比摘要：相对基线 `{baseline_diff['old_project']}`，"
                 f"器件 +{s['components_added']}/-{s['components_removed']}/~{s['components_modified']}，"

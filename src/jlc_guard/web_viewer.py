@@ -6,6 +6,7 @@ import base64
 import html
 import json
 import tempfile
+import urllib.parse
 import webbrowser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -543,10 +544,53 @@ def render_workbench_html(*, server_mode: bool = True) -> str:
 """
 
 
-def _make_handler() -> type[BaseHTTPRequestHandler]:
+_LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
+
+
+def _parse_host_header(raw_host: str) -> str:
+    """Extract normalized lowercase hostname from an HTTP Host header."""
+    text = (raw_host or "").strip().lower()
+    if not text:
+        return ""
+    if text.startswith("["):
+        end = text.find("]")
+        if end < 0:
+            return ""
+        return text[1:end]
+    return text.split(":", 1)[0]
+
+
+def _make_handler(bind_host: str = "127.0.0.1") -> type[BaseHTTPRequestHandler]:
+    norm_bind = bind_host.strip().lower().strip("[]")
+    wildcard_bind = norm_bind in {"", "0.0.0.0", "::"}
+    allowed_hosts = set(_LOOPBACK_HOSTS)
+    if norm_bind and not wildcard_bind:
+        allowed_hosts.add(norm_bind)
+
     class WorkbenchHandler(BaseHTTPRequestHandler):
         def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
             return
+
+        def _check_host_and_origin(self, *, require_origin_match: bool = False) -> bool:
+            req_host = _parse_host_header(self.headers.get("Host") or "")
+            if not wildcard_bind and req_host and req_host not in allowed_hosts:
+                self._send_json(HTTPStatus.FORBIDDEN, {"ok": False, "error": f"Forbidden Host header: {req_host}"})
+                return False
+            origin = (self.headers.get("Origin") or "").strip()
+            if require_origin_match and origin:
+                parsed = urllib.parse.urlparse(origin)
+                origin_host = (parsed.hostname or "").lower()
+                if not origin_host:
+                    self._send_json(HTTPStatus.FORBIDDEN, {"ok": False, "error": "Forbidden Origin header"})
+                    return False
+                if wildcard_bind:
+                    if req_host and origin_host != req_host:
+                        self._send_json(HTTPStatus.FORBIDDEN, {"ok": False, "error": f"Cross-origin request blocked: {origin_host}"})
+                        return False
+                elif origin_host not in allowed_hosts:
+                    self._send_json(HTTPStatus.FORBIDDEN, {"ok": False, "error": f"Cross-origin request blocked: {origin_host}"})
+                    return False
+            return True
 
         def _send_json(self, status: int, payload: dict[str, Any]) -> None:
             raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -565,6 +609,8 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
             self.wfile.write(raw)
 
         def do_GET(self) -> None:  # noqa: N802
+            if not self._check_host_and_origin(require_origin_match=False):
+                return
             if self.path in {"/", "/index.html"}:
                 self._send_html(render_workbench_html(server_mode=True))
                 return
@@ -574,6 +620,8 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
             self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "Not found"})
 
         def do_POST(self) -> None:  # noqa: N802
+            if not self._check_host_and_origin(require_origin_match=True):
+                return
             if self.path not in {"/api/audit", "/api/diff"}:
                 self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "Not found"})
                 return
@@ -594,13 +642,15 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                 self._send_json(HTTPStatus.OK, result)
             except (UploadError, ProjectParseError, ConfigError, ValueError, json.JSONDecodeError) as exc:
                 self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
+            except OSError as exc:
+                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"ok": False, "error": f"内部 I/O 错误: {exc}"})
 
     return WorkbenchHandler
 
 
 def create_workbench_server(host: str = "127.0.0.1", port: int = 8765) -> ThreadingHTTPServer:
     """Create a local ThreadingHTTPServer hosting the drag-and-drop PCB audit workbench."""
-    return ThreadingHTTPServer((host, port), _make_handler())
+    return ThreadingHTTPServer((host, port), _make_handler(bind_host=host))
 
 
 def serve_workbench(host: str = "127.0.0.1", port: int = 8765, open_browser: bool = False) -> int:

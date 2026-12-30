@@ -227,7 +227,7 @@ def _handle_tool_call(name: str, args: dict[str, Any]) -> dict[str, Any]:
             return {"content": [{"type": "text", "text": json.dumps(review, ensure_ascii=False, indent=2)}]}
 
         return {"isError": True, "content": [{"type": "text", "text": f"未知工具: {name}"}]}
-    except (ProjectParseError, SnapshotError, KeyError, ValueError) as exc:
+    except (ProjectParseError, SnapshotError, KeyError, ValueError, OSError) as exc:
         return {"isError": True, "content": [{"type": "text", "text": f"执行失败: {exc}"}]}
 
 

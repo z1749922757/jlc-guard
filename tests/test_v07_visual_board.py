@@ -100,9 +100,11 @@ class TestV07PcbSvgAndLocators(unittest.TestCase):
         self.assertEqual(loc_pair["nets"], ["USB_DP", "USB_DM"])
 
     def test_safe_json_escapes_script_breakout(self) -> None:
-        encoded = safe_json_for_script({"msg": "</script><img src=x onerror=alert(1)>"})
+        encoded = safe_json_for_script({"msg": "<!--<script></script><img src=x onerror=alert(1)>"})
         self.assertNotIn("</script>", encoded)
+        self.assertNotIn("<!--", encoded)
         self.assertIn("<\\/script>", encoded)
+        self.assertIn("<\\!--", encoded)
 
 
 class TestV07OverlayDiffAndReports(unittest.TestCase):
@@ -238,6 +240,35 @@ class TestV07WebWorkbenchServer(unittest.TestCase):
             with self.assertRaises(urllib.error.HTTPError) as ctx:
                 opener.open(bad_req, timeout=5)
             self.assertEqual(ctx.exception.code, 400)
+
+            # 5. Cross-origin POST & DNS-rebinding Host header rejected with 403; same-origin allowed
+            csrf_req = urllib.request.Request(
+                f"http://127.0.0.1:{port}/api/audit",
+                data=json.dumps(epro_payload).encode("utf-8"),
+                headers={"Content-Type": "application/json", "Origin": "https://evil.example"},
+                method="POST",
+            )
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                opener.open(csrf_req, timeout=5)
+            self.assertEqual(ctx.exception.code, 403)
+
+            rebind_req = urllib.request.Request(
+                f"http://127.0.0.1:{port}/api/health",
+                headers={"Host": f"evil.example:{port}"},
+                method="GET",
+            )
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                opener.open(rebind_req, timeout=5)
+            self.assertEqual(ctx.exception.code, 403)
+
+            same_origin_req = urllib.request.Request(
+                f"http://127.0.0.1:{port}/api/audit",
+                data=json.dumps(epro_payload).encode("utf-8"),
+                headers={"Content-Type": "application/json", "Origin": f"http://127.0.0.1:{port}"},
+                method="POST",
+            )
+            with opener.open(same_origin_req, timeout=10) as resp:
+                self.assertEqual(resp.status, 200)
         finally:
             server.shutdown()
             server.server_close()

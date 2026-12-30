@@ -220,10 +220,14 @@ class TestV06PreCommitAndMcp(unittest.TestCase):
             "sarif-path:",
             "${{ github.action_path }}",
             "actions/setup-python@v7",
+            "err.status === 403",
+            "tomli",
         ):
             self.assertIn(key, action)
         pr_wf = (ROOT / ".github" / "workflows" / "jlc-guard-pr-review.yml").read_text(encoding="utf-8")
         self.assertIn("actions/checkout@v7", pr_wf)
+        self.assertIn("BASE_REF: ${{ github.base_ref }}", pr_wf)
+        self.assertNotIn("origin/${{ github.base_ref }}", pr_wf)
         hook = (ROOT / ".pre-commit-hooks.yaml").read_text(encoding="utf-8")
         self.assertIn("id: jlc-guard-audit", hook)
         self.assertIn("entry: jlc-guard pre-commit", hook)

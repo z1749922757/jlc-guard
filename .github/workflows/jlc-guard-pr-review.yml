@@ -31,9 +31,10 @@ jobs:
         shell: bash
         env:
           PYTHONPATH: src
+          BASE_REF: ${{ github.base_ref }}
         run: |
           set -euo pipefail
-          mapfile -d '' -t changed < <(git diff -z --name-only "origin/${{ github.base_ref }}...HEAD" || true)
+          mapfile -d '' -t changed < <(git diff -z --name-only "origin/${BASE_REF}...HEAD" || true)
           if [ "${#changed[@]}" -gt 0 ]; then
             set +e
             python -m jlc_guard pre-commit "${changed[@]}"

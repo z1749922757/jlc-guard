@@ -29,7 +29,7 @@ from jlc_guard.models import AuditResult, Finding
 from jlc_guard.parser import ProjectParseError, load_project, parse_log_lines, parse_log_records
 from jlc_guard.report_html import render_audit_html
 from jlc_guard.rules import run_audit
-from jlc_guard.snapshots import create_snapshot, list_snapshots, rollback_snapshot
+from jlc_guard.snapshots import SnapshotError, create_snapshot, list_snapshots, rollback_snapshot
 
 
 class _MockLLMHandler(BaseHTTPRequestHandler):
@@ -539,8 +539,115 @@ class TestJlcGuard(unittest.TestCase):
 
             self.assertFalse(exec_res["ok"])
             self.assertTrue(exec_res["auto_rolled_back"])
+            self.assertFalse(exec_res["disk_flushed"])
+            self.assertEqual(exec_res["applied"], 0)
+            self.assertEqual(exec_res["rolled_back"], 1)
+            self.assertEqual(exec_res["failed"], 0)
+            self.assertTrue(all(r["status"] == "rolled_back" for r in exec_res["results"] if r["status"] != "skipped_manual"))
             self.assertIn("format validate", exec_res["error"])
             self.assertEqual(pcb.read_bytes(), before_bytes)
+            md = render_apply_report_markdown(plan, exec_res)
+            self.assertIn("已回滚 **1**", md)
+            self.assertNotIn("`官方 `", md)
+            self.assertIn("| `rolled_back` |", md)
+
+    def test_source_patch_without_dochead_and_with_alias_fields(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            proj_dir = Path(td) / "minimal"
+            pcb_dir = proj_dir / "pcb"
+            pcb_dir.mkdir(parents=True)
+            (proj_dir / "minimal.eprj3").write_text('{"name":"minimal"}', encoding="utf-8")
+            pcb = pcb_dir / "PCB1.epcb2"
+            pcb.write_text(
+                "|\n".join(
+                    [
+                        '{"type":"LINE","ticket":1,"id":"t1"}||{"layerId":1,"netName":"SIG","widthMil":3.0,"startX":0,"startY":0,"endX":100,"endY":0}',
+                        '{"type":"VIA","ticket":2,"id":"v1"}||{"netName":"SIG","centerX":50,"centerY":50,"drillMil":8.0,"diameterMil":16.0}',
+                        '{"type":"RECT","ticket":3,"id":"o1"}||{"layerId":11,"x":0,"y":200,"width":200,"height":200}',
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            before = run_audit(load_project(proj_dir))
+            plan = generate_fix_plan(before)
+            with mock.patch("jlc_guard.fix_planner.find_easyeda_cli", return_value=None):
+                exec_res = apply_fix_plan(plan, dry_run=False, project_path=proj_dir, engine="source")
+            self.assertTrue(exec_res["ok"], exec_res)
+            self.assertGreaterEqual(exec_res["applied"], 2)
+            self.assertTrue(exec_res["comparison"]["passed_after"])
+            self.assertEqual(exec_res["comparison"]["score_after"], 100)
+
+    def test_agent_offline_baseline_lists_modified_track_and_via_ids(self) -> None:
+        review = run_agent_review(
+            str(ROOT / "examples" / "case2_power_buck_v2"),
+            provider="mock",
+            baseline_path=str(ROOT / "examples" / "case2_power_buck_v1"),
+        )
+        analysis = review["analysis_markdown"]
+        self.assertIn("走线变更 `t1, t2`", analysis)
+        self.assertIn("过孔变更 `v1`", analysis)
+        self.assertNotIn("走线变更 `, `", analysis)
+        self.assertNotIn("过孔变更 ``", analysis)
+
+    def test_corrupt_crc_zip_zip_bomb_and_non_finite_numbers(self) -> None:
+        import zipfile
+        from jlc_guard import parser as parser_mod
+
+        # Non-finite / overflow numeric strings must never crash _to_float or _to_int
+        self.assertEqual(parser_mod._to_float("inf", default=1.5), 1.5)
+        self.assertEqual(parser_mod._to_float("nan", default=2.5), 2.5)
+        self.assertEqual(parser_mod._to_int("1e400", default=7), 7)
+        self.assertEqual(parser_mod._to_int("inf", default=9), 9)
+
+        with tempfile.TemporaryDirectory() as td:
+            # 1. Valid ZIP directory with corrupted internal member header/CRC -> ProjectParseError
+            bad_crc = Path(td) / "bad_crc.epro"
+            with zipfile.ZipFile(bad_crc, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                zf.writestr("project.json", '{"name":"corrupt"}' + " " * 64)
+            raw = bytearray(bad_crc.read_bytes())
+            raw[35] ^= 0xFF
+            bad_crc.write_bytes(raw)
+            self.assertTrue(zipfile.is_zipfile(bad_crc))
+            with self.assertRaises(ProjectParseError):
+                load_project(bad_crc)
+
+            # 2. Oversized uncompressed entry (Zip Bomb guard) -> ProjectParseError
+            bomb = Path(td) / "bomb.epro2"
+            with zipfile.ZipFile(bomb, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                zf.writestr("project2.json", '{"name":"bomb"}')
+                zf.writestr("board.epru", "A" * 4096)
+            with mock.patch.object(parser_mod, "MAX_ARCHIVE_UNCOMPRESSED_BYTES", 1024):
+                with self.assertRaises(ProjectParseError):
+                    load_project(bomb)
+
+    def test_snapshot_rollback_rejects_path_traversal_and_bad_id(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            proj_dir = Path(td) / "proj"
+            proj_dir.mkdir()
+            (proj_dir / "proj.eprj3").write_text("{}", encoding="utf-8")
+            snap_dir = proj_dir / ".jlc-guard-snapshots" / "evil_snap"
+            files_dir = snap_dir / "files"
+            files_dir.mkdir(parents=True)
+            (files_dir / "ok.txt").write_text("hello", encoding="utf-8")
+            outside = Path(td) / "outside_secret.txt"
+            outside.write_text("do-not-touch", encoding="utf-8")
+
+            # Traversal in `files` key
+            meta = {
+                "snapshot_id": "evil_snap",
+                "files": {"../outside_secret.txt": "0" * 64},
+            }
+            (snap_dir / "snapshot_meta.json").write_text(json.dumps(meta), encoding="utf-8")
+            with self.assertRaises(SnapshotError):
+                rollback_snapshot(proj_dir, snapshot_id="evil_snap")
+            self.assertEqual(outside.read_text(encoding="utf-8"), "do-not-touch")
+
+            # Traversal in `snapshot_id`
+            meta["snapshot_id"] = "../evil_snap"
+            meta["files"] = {"ok.txt": "0" * 64}
+            (snap_dir / "snapshot_meta.json").write_text(json.dumps(meta), encoding="utf-8")
+            with self.assertRaises(SnapshotError):
+                rollback_snapshot(proj_dir)
 
     def test_apply_fix_plan_cli_engine_mocked_closed_loop(self) -> None:
         with tempfile.TemporaryDirectory() as td:

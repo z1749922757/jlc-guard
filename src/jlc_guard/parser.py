@@ -17,6 +17,7 @@ import json
 import math
 import re
 import zipfile
+import zlib
 from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -46,6 +47,9 @@ COPPER_LAYER_IDS = {1, 2} | set(range(15, 47))
 SILKSCREEN_LAYER_IDS = {3, 4}
 NON_PART_SYMBOL_DOCTYPES = {18, 19, 20}  # 18=Power/GND/NetFlag, 19=NetPort, 20=Drawing/TitleBlock
 SIMULATION_DOCTYPES = {"SIMULATION", "SIMULATION_SCH"}
+MAX_ARCHIVE_UNCOMPRESSED_BYTES = 256 * 1024 * 1024  # 256 MiB total uncompressed budget
+MAX_ARCHIVE_ENTRY_BYTES = 128 * 1024 * 1024  # 128 MiB per entry
+MAX_ARCHIVE_ENTRIES = 10_000
 
 
 class ProjectParseError(ValueError):
@@ -69,17 +73,21 @@ def _to_float(value: Any, default: float = 0.0) -> float:
     if value is None or value == "":
         return default
     try:
-        return float(value)
-    except (TypeError, ValueError):
+        result = float(value)
+    except (TypeError, ValueError, OverflowError):
         return default
+    return result if math.isfinite(result) else default
 
 
 def _to_int(value: Any, default: int = 0) -> int:
     if value is None or value == "":
         return default
     try:
-        return int(float(value))
-    except (TypeError, ValueError):
+        result = float(value)
+        if not math.isfinite(result):
+            return default
+        return int(result)
+    except (TypeError, ValueError, OverflowError):
         return default
 
 
@@ -444,22 +452,55 @@ def parse_v2_array_records(text: str) -> tuple[str | None, list[tuple[dict[str, 
             )
 
         elif rec_type == "PAD" and len(arr) >= 10:
-            hole_w = _to_float(arr[10] if len(arr) > 10 else 0.0)
-            records.append(
-                (
-                    {"type": "PAD", "id": str(arr[1])},
-                    {
-                        "parentId": str(arr[2] or ""),
-                        "netName": str(arr[3] or ""),
-                        "layerId": _to_int(arr[4], default=1),
-                        "num": str(arr[5] or ""),
-                        "centerX": _to_float(arr[6]),
-                        "centerY": _to_float(arr[7]),
-                        "defaultPad": {"width": _to_float(arr[8]), "height": _to_float(arr[9])},
-                        "hole": {"width": hole_w, "height": hole_w},
-                    },
+            # Real V2 PAD: ["PAD", id, locked(int), netName(str), layerId(int), num, cx, cy, angle, holeSpec, padSpec, ...]
+            if len(arr) >= 11 and isinstance(arr[2], (int, float)) and isinstance(arr[10], list) and arr[10]:
+                net_name = str(arr[3] or "")
+                layer_id = _to_int(arr[4], default=1)
+                num = str(arr[5] or "")
+                cx, cy = _to_float(arr[6]), _to_float(arr[7])
+                pad_angle = _to_float(arr[8])
+                hole_spec = arr[9] if isinstance(arr[9], list) else []
+                pad_spec = arr[10]
+                pad_type = str(pad_spec[0] or "").upper()
+                pad_w = _to_float(pad_spec[1]) if len(pad_spec) > 1 and isinstance(pad_spec[1], (int, float)) else 0.0
+                pad_h = _to_float(pad_spec[2]) if len(pad_spec) > 2 and isinstance(pad_spec[2], (int, float)) else pad_w
+                pad_r = _to_float(pad_spec[3]) if len(pad_spec) > 3 and isinstance(pad_spec[3], (int, float)) else 0.0
+                hole_w = _to_float(hole_spec[1]) if len(hole_spec) > 1 else 0.0
+                hole_h = _to_float(hole_spec[2]) if len(hole_spec) > 2 else hole_w
+                records.append(
+                    (
+                        {"type": "PAD", "id": str(arr[1])},
+                        {
+                            "parentId": "",
+                            "netName": net_name,
+                            "layerId": layer_id,
+                            "num": num,
+                            "centerX": cx,
+                            "centerY": cy,
+                            "padAngle": pad_angle,
+                            "defaultPad": {"padType": pad_type, "width": pad_w, "height": pad_h, "radius": pad_r},
+                            "hole": {"width": hole_w, "height": hole_h},
+                        },
+                    )
                 )
-            )
+            else:
+                hole_w = _to_float(arr[10] if len(arr) > 10 else 0.0)
+                pad_type = str(arr[11]).upper() if len(arr) > 11 and isinstance(arr[11], str) else ""
+                records.append(
+                    (
+                        {"type": "PAD", "id": str(arr[1])},
+                        {
+                            "parentId": str(arr[2] or ""),
+                            "netName": str(arr[3] or ""),
+                            "layerId": _to_int(arr[4], default=1),
+                            "num": str(arr[5] or ""),
+                            "centerX": _to_float(arr[6]),
+                            "centerY": _to_float(arr[7]),
+                            "defaultPad": {"padType": pad_type, "width": _to_float(arr[8]), "height": _to_float(arr[9])},
+                            "hole": {"width": hole_w, "height": hole_w},
+                        },
+                    )
+                )
 
         elif rec_type == "STRING" and len(arr) >= 6:
             # Real V2 PCB STRING: ["STRING", id, locked(int), layerId(int), x, y, text, font, fontSize, ...]
@@ -970,6 +1011,7 @@ def _apply_document_records(
                     drill_mil=_to_float(raw_drill, default=12.0),
                     x=_to_float(_first_not_none(inner.get("centerX"), inner.get("x"), default=0.0)),
                     y=_to_float(_first_not_none(inner.get("centerY"), inner.get("y"), default=0.0)),
+                    pcb_group=doc_group,
                 )
             )
 
@@ -1045,6 +1087,7 @@ def _apply_document_records(
                         y=_to_float(inner.get("y")),
                         text=text_val,
                         font_size_mil=_to_float(_first_not_none(inner.get("fontSize"), default=40.0), default=40.0),
+                        pcb_group=doc_group,
                     )
                 )
 
@@ -1113,6 +1156,7 @@ def _apply_document_records(
                         y=_to_float(attr.get("y")),
                         text=val_str,
                         font_size_mil=_to_float(_first_not_none(attr.get("fontSize"), default=40.0), default=40.0),
+                        pcb_group=doc_group,
                     )
                 )
         elif doc_kind == "sch":
@@ -1293,6 +1337,8 @@ def _compute_silkscreen_overlaps(project: ProjectData) -> list[SilkscreenOverlap
         sx2, sy2 = item.x + text_w, item.y + text_h
 
         for pad in project.pads:
+            if item.pcb_group != pad.pcb_group:
+                continue
             if item.layer_id == 3 and pad.layer_id not in {1, 12}:
                 continue
             if item.layer_id == 4 and pad.layer_id not in {2, 12}:
@@ -1301,6 +1347,10 @@ def _compute_silkscreen_overlaps(project: ProjectData) -> list[SilkscreenOverlap
             ph = max(pad.height_mil, pad.hole_width_mil)
             if pw <= 0 or ph <= 0:
                 continue
+            if pad.angle_deg % 180 != 0:
+                rad = math.radians(pad.angle_deg)
+                c_ang, s_ang = abs(math.cos(rad)), abs(math.sin(rad))
+                pw, ph = pw * c_ang + ph * s_ang, pw * s_ang + ph * c_ang
             px1, py1 = pad.center_x - pw / 2.0, pad.center_y - ph / 2.0
             px2, py2 = pad.center_x + pw / 2.0, pad.center_y + ph / 2.0
             if sx1 < px2 and sx2 > px1 and sy1 < py2 and sy2 > py1:
@@ -1598,16 +1648,59 @@ def _load_eprj3_dir(path: Path) -> ProjectData:
     return project
 
 
+def _read_zip_member(
+    zf: zipfile.ZipFile,
+    info: zipfile.ZipInfo,
+    archive_name: str,
+    remaining_budget: int,
+) -> bytes:
+    """Safely stream-read a ZIP member with uncompressed size budget and clean error wrapping."""
+    limit = min(MAX_ARCHIVE_ENTRY_BYTES, remaining_budget)
+    if info.file_size > limit:
+        raise ProjectParseError(
+            f"压缩包 {archive_name} 条目 `{info.filename}` 解压大小超过安全上限（最大 {MAX_ARCHIVE_UNCOMPRESSED_BYTES // (1024 * 1024)} MB）。"
+        )
+    chunks: list[bytes] = []
+    read_total = 0
+    try:
+        with zf.open(info, "r") as stream:
+            while True:
+                chunk = stream.read(65536)
+                if not chunk:
+                    break
+                read_total += len(chunk)
+                if read_total > limit:
+                    raise ProjectParseError(
+                        f"压缩包 {archive_name} 条目 `{info.filename}` 实际解压大小超过安全上限（疑似 Zip Bomb）。"
+                    )
+                chunks.append(chunk)
+    except ProjectParseError:
+        raise
+    except (zipfile.BadZipFile, zlib.error, EOFError, RuntimeError, OSError) as exc:
+        raise ProjectParseError(f"压缩包 {archive_name} 条目 `{info.filename}` 损坏或无法解压: {exc}") from exc
+    return b"".join(chunks)
+
+
 def _load_epro_archive(path: Path) -> ProjectData:
     if not zipfile.is_zipfile(path):
         raise ProjectParseError(
             f"文件 {path.name} 不是有效的 .epro / .epro2 / ZIP 压缩包（可能已损坏、截断或为 Git LFS 指针文件）。"
         )
 
-    with zipfile.ZipFile(path, "r") as zf:
-        names = zf.namelist()
-        if not names:
+    try:
+        zf_ctx = zipfile.ZipFile(path, "r")
+    except (zipfile.BadZipFile, zlib.error, EOFError, OSError) as exc:
+        raise ProjectParseError(f"无法打开压缩包 {path.name}: {exc}") from exc
+
+    with zf_ctx as zf:
+        infos = zf.infolist()
+        if not infos:
             raise ProjectParseError(f"压缩包 {path.name} 为空。")
+        if len(infos) > MAX_ARCHIVE_ENTRIES:
+            raise ProjectParseError(f"压缩包 {path.name} 包含条目数超过安全上限（{MAX_ARCHIVE_ENTRIES}）。")
+
+        info_by_name = {info.filename: info for info in infos}
+        names = [info.filename for info in infos]
 
         has_manifest = any(
             n.lower().endswith(MANIFEST_NAMES) or n.lower().endswith(".eprj3")
@@ -1619,13 +1712,18 @@ def _load_epro_archive(path: Path) -> ProjectData:
                 f"压缩包 {path.name} 缺少 project.json/project2.json、.eprj3 或 .epru/.esch2/.esch/.epcb2/.epcb 设计文件。"
             )
 
+        remaining_budget = MAX_ARCHIVE_UNCOMPRESSED_BYTES
         project_name = path.stem
         version = "3.0" if path.suffix.lower() == ".epro2" else "2.0"
         ctx = _ParseContext()
         for name in names:
             if name.lower().endswith(MANIFEST_NAMES) or name.lower().endswith(".eprj3"):
+                raw_bytes = _read_zip_member(zf, info_by_name[name], path.name, remaining_budget)
+                remaining_budget -= len(raw_bytes)
                 try:
-                    meta = json.loads(zf.read(name).decode("utf-8"))
+                    meta = json.loads(raw_bytes.decode("utf-8"))
+                    if not isinstance(meta, dict):
+                        raise ProjectParseError(f"清单文件 {name} 根对象无效。")
                     project_name = str(meta.get("name") or meta.get("title") or project_name)
                     version = str(meta.get("editorVersion") or meta.get("version") or version)
                     _ingest_v2_manifest_libraries(meta, ctx)
@@ -1642,7 +1740,9 @@ def _load_epro_archive(path: Path) -> ProjectData:
 
         for name in sorted(names):
             if name.lower().endswith(DESIGN_FILE_EXTS):
-                raw = zf.read(name).decode("utf-8", errors="replace")
+                raw_bytes = _read_zip_member(zf, info_by_name[name], path.name, remaining_budget)
+                remaining_budget -= len(raw_bytes)
+                raw = raw_bytes.decode("utf-8", errors="replace")
                 _parse_and_apply_file(project, ctx, name, raw)
 
     _finalize_project(project, ctx)

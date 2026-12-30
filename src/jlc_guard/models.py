@@ -95,9 +95,10 @@ class Via:
     drill_mil: float = 12.0
     x: float = 0.0
     y: float = 0.0
+    pcb_group: str = ""
 
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        return _legacy_record(self, "pcb_group")
 
 
 @dataclass
@@ -130,9 +131,10 @@ class SilkscreenItem:
     y: float
     text: str
     font_size_mil: float = 40.0
+    pcb_group: str = ""
 
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        return _legacy_record(self, "pcb_group")
 
 
 @dataclass
