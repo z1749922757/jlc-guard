@@ -180,6 +180,11 @@ class TestV07WebWorkbenchServer(unittest.TestCase):
                 self.assertEqual(resp.status, 200)
                 page = resp.read().decode("utf-8")
                 self.assertIn("jlc-guard 可视化 PCB 审查工作台", page)
+                self.assertIn('id="health-badge"', page)
+                self.assertIn("this.legendEl", page)
+                self.assertIn("</span>删除", page)
+                self.assertIn("inFlight", page)
+                self.assertIn("white-space: nowrap", page)
             with opener.open(f"http://127.0.0.1:{port}/api/health", timeout=5) as resp:
                 health = json.loads(resp.read().decode("utf-8"))
                 self.assertTrue(health["ok"])

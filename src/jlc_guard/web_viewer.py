@@ -179,7 +179,14 @@ def render_workbench_html(*, server_mode: bool = True) -> str:
     header {{ display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; margin-bottom: 18px; }}
     h1 {{ margin: 0; font-size: 24px; }}
     .meta {{ color: var(--muted); font-size: 13px; margin-top: 4px; }}
-    .card {{ background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; margin-bottom: 18px; }}
+    .card {{ background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; margin-bottom: 18px; overflow-x: auto; }}
+    .health-pill {{
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+      font-size: 12px; font-weight: 600; border: 1px solid rgba(16,185,129,.4);
+      background: rgba(16,185,129,.16); color: #34d399; white-space: nowrap;
+    }}
+    .health-pill.offline {{ border-color: rgba(56,189,248,.4); background: rgba(56,189,248,.14); color: #7dd3fc; }}
+    .health-pill.err {{ border-color: rgba(239,68,68,.4); background: rgba(239,68,68,.16); color: #f87171; }}
     .card h2 {{ margin: 0 0 12px 0; font-size: 17px; }}
     .drop-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }}
     .dropzone {{
@@ -206,10 +213,10 @@ def render_workbench_html(*, server_mode: bool = True) -> str:
     .kpi .value {{ font-size: 26px; font-weight: 700; margin-top: 4px; }}
     table {{ width: 100%; border-collapse: collapse; font-size: 13px; }}
     th, td {{ text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }}
-    th {{ color: var(--muted); font-size: 12px; }}
+    th {{ color: var(--muted); font-size: 12px; white-space: nowrap; }}
     .sub {{ color: var(--muted); margin-top: 4px; font-size: 12px; }}
     code {{ background: rgba(255,255,255,.06); padding: 2px 6px; border-radius: 5px; font-family: Consolas, monospace; font-size: 12px; }}
-    .badge {{ display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }}
+    .badge {{ display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }}
     .badge-critical {{ background: rgba(239,68,68,.2); color: #f87171; }}
     .badge-warning {{ background: rgba(245,158,11,.2); color: #fbbf24; }}
     .badge-info {{ background: rgba(56,189,248,.2); color: #7dd3fc; }}
@@ -224,6 +231,9 @@ def render_workbench_html(*, server_mode: bool = True) -> str:
       <div>
         <h1>jlc-guard 可视化 PCB 审查工作台</h1>
         <div class="meta">v{html.escape(__version__)} · {html.escape(mode_badge)}</div>
+      </div>
+      <div class="health-pill{' offline' if not server_mode else ''}" id="health-badge">
+        {'● 正在检测本地服务...' if server_mode else '● 离线纯前端预览模式'}
       </div>
     </header>
 
@@ -297,8 +307,8 @@ def render_workbench_html(*, server_mode: bool = True) -> str:
           <div class="pcb-legend">
             <span class="swatch" style="background:#ef4444"></span>顶层
             <span class="swatch" style="background:#3b82f6"></span>底层
-            <span class="swatch" style="background:#22c55e"></span>新增
-            <span class="swatch" style="background:#f59e0b"></span>修改
+            <span class="swatch" style="background:#eab308"></span>通孔焊盘
+            <span class="swatch" style="background:#cbd5e1"></span>过孔
             <span class="swatch" style="background:#facc15"></span>板框
           </div>
         </div>
@@ -322,6 +332,17 @@ def render_workbench_html(*, server_mode: bool = True) -> str:
     let mainFiles = [];
     let baseFiles = [];
     let viewer = null;
+    let inFlight = false;
+
+    if (SERVER_MODE) {{
+      fetch('/api/health').then((r) => r.json()).then((d) => {{
+        const b = document.getElementById('health-badge');
+        if (b && d && d.ok) b.textContent = `● 本地服务在线 v${{d.version || '{html.escape(__version__)}'}}`;
+      }}).catch(() => {{
+        const b = document.getElementById('health-badge');
+        if (b) {{ b.textContent = '● 本地服务未连接'; b.className = 'health-pill err'; }}
+      }});
+    }}
 
     function setStatus(text, isErr) {{
       const el = document.getElementById('status-msg');
@@ -471,7 +492,10 @@ def render_workbench_html(*, server_mode: bool = True) -> str:
     }}
 
     async function runWorkbench() {{
-      if (!mainFiles.length) return;
+      if (!mainFiles.length || inFlight) return;
+      inFlight = true;
+      const btnRun = document.getElementById('btn-run');
+      if (btnRun) btnRun.disabled = true;
       const profile = document.getElementById('sel-profile').value;
       const strict = document.getElementById('chk-strict').checked;
       setStatus('正在解析并审查工程...');
@@ -508,6 +532,9 @@ def render_workbench_html(*, server_mode: bool = True) -> str:
         }}
       }} catch (err) {{
         setStatus('错误：' + err.message, true);
+      }} finally {{
+        inFlight = false;
+        if (btnRun) btnRun.disabled = !mainFiles.length;
       }}
     }}
   </script>

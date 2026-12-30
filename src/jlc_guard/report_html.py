@@ -79,6 +79,8 @@ PCB_VIEWER_CSS = """
 tr.finding-row { cursor: pointer; transition: background .12s ease; }
 tr.finding-row:hover { background: rgba(59, 130, 246, 0.10); }
 tr.finding-row.selected { background: rgba(250, 204, 21, 0.14); outline: 1px solid rgba(250, 204, 21, 0.45); }
+tr.finding-row td:nth-child(1), tr.finding-row td:nth-child(2), tr.finding-row td:nth-child(3) { white-space: nowrap; }
+tr.finding-row td:nth-child(2) code { white-space: nowrap; }
 .locate-pill {
   display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 6px; font-size: 11px;
   background: rgba(56,189,248,.16); color: #7dd3fc; border: 1px solid rgba(56,189,248,.35);
@@ -265,6 +267,7 @@ PCB_VIEWER_JS = r"""
       this.svg = root.querySelector("svg.pcb-svg");
       this.stage = root.querySelector(".pcb-stage-wrap");
       this.inspector = root.querySelector(".pcb-inspector");
+      this.legendEl = root.querySelector(".pcb-legend");
       this.titleEl = root.querySelector(".pcb-scene-title");
       this.visible = { top: true, bottom: true, inner: true, multi: true, vias: true, outline: true, silk: true, comps: true };
       this.vb = { x: 0, y: 0, w: 1000, h: 600 };
@@ -456,6 +459,18 @@ PCB_VIEWER_JS = r"""
         this.titleEl.textContent = scene.mode === "overlay"
           ? `V1 → V2 叠加对比（${scene.old_name} → ${scene.new_name}${dim}）`
           : `PCB 交互审查看板 · ${scene.project_name}${dim}`;
+      }
+      if (this.legendEl) {
+        this.legendEl.innerHTML = scene.mode === "overlay"
+          ? '<span class="swatch" style="background:#22c55e"></span>新增 ' +
+            '<span class="swatch" style="background:#ef4444"></span>删除 ' +
+            '<span class="swatch" style="background:#f59e0b"></span>修改 ' +
+            '<span class="swatch" style="background:#475569"></span>未变更'
+          : '<span class="swatch" style="background:#ef4444"></span>顶层 ' +
+            '<span class="swatch" style="background:#3b82f6"></span>底层 ' +
+            '<span class="swatch" style="background:#eab308"></span>通孔焊盘 ' +
+            '<span class="swatch" style="background:#cbd5e1"></span>过孔 ' +
+            '<span class="swatch" style="background:#facc15"></span>板框';
       }
 
       // Subtle background grid
@@ -1019,7 +1034,7 @@ def render_audit_html(
     }}
     table {{ width: 100%; border-collapse: collapse; font-size: 13px; }}
     th, td {{ text-align: left; padding: 10px; border-bottom: 1px solid var(--border); vertical-align: top; }}
-    th {{ color: var(--muted); font-weight: 600; font-size: 12px; }}
+    th {{ color: var(--muted); font-weight: 600; font-size: 12px; white-space: nowrap; }}
     .sub {{ color: var(--muted); margin-top: 4px; font-size: 12px; }}
     code {{ background: rgba(255,255,255,.06); padding: 2px 6px; border-radius: 5px; font-family: Consolas, monospace; font-size: 12px; }}
     .badge {{ display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }}
