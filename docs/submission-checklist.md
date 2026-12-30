@@ -17,14 +17,14 @@
 | **Git / PR / CI 差异化能力** | SARIF 2.1.0、基线过滤、可复用 GitHub Action 与自动 PR 评论 | ✅ 已完成 | [action.yml](../action.yml)、[.github/workflows/jlc-guard-pr-review.yml](../.github/workflows/jlc-guard-pr-review.yml)、[.pre-commit-hooks.yaml](../.pre-commit-hooks.yaml) |
 | **可视化 PCB 看板** | SVG 图元渲染、点击定位、V1→V2 叠加对比与拖拽工作台 | ✅ 已完成 | [src/jlc_guard/pcb_svg.py](../src/jlc_guard/pcb_svg.py)、[src/jlc_guard/report_html.py](../src/jlc_guard/report_html.py)、[src/jlc_guard/web_viewer.py](../src/jlc_guard/web_viewer.py) |
 | **多版本 Python CI 与打包** | Python 3.10–3.13 全矩阵绿灯 + 标准 Wheel 打包与 `jlc-guard` 入口可用 | ✅ 已完成 | [.github/workflows/jlc-guard-ci.yml](../.github/workflows/jlc-guard-ci.yml)、[pyproject.toml](../pyproject.toml) |
-| **连续小步提交与版本归档** | 按里程碑分批小步提交并打版本 Tag，无临时文件污染仓库 | ✅ 已完成 | `v0.1.0` → `v0.2.0` → `v0.4.0` → `v0.4.1` → `v0.5.0` → `v0.6.0` → `v0.7.0` → `v0.8.0` → `v1.0.0`，详见 [CHANGELOG.md](../CHANGELOG.md) |
+| **连续小步提交与版本归档** | 按里程碑分批小步提交并打版本 Tag，无临时文件污染仓库 | ✅ 已完成 | `v0.1.0` → `v0.2.0` → `v0.4.0` → `v0.4.1` → `v0.5.0` → `v0.6.0` → `v0.7.0` → `v0.8.0` → `v1.0.0` → `v1.0.1`，详见 [CHANGELOG.md](../CHANGELOG.md) |
 | **演示视频录屏与投稿** | 清晰演示真实运行与异常处理，简介带 `#嘉立创EDA AI生态热身赛` | ✅ 已完成 | 已发布至 B 站：[BV1yq21zqEzj](https://www.bilibili.com/video/BV1yq21zqEzj/)（短链：[b23.tv/8JQWPWD](https://b23.tv/8JQWPWD)），完整脚本见 [docs/demo-video-script.md](demo-video-script.md) |
 | **版本冻结与官方平台提交** | 打 `v1.0.0` Tag + GitHub Release 并完成官方赛事平台填报提交 | 🟡 已冻结，待填报 | `v1.0.0` Tag 与 GitHub Release（含 `.whl`）已冻结发布，仅待作者在官方平台完成最终提交（Issue `#27`，截止日 2027-02-12） |
 
 ## 二、最终冻结前一键自检命令
 
 ```powershell
-# 1. 全量验收、文档相对链接、85 项测试与标准 Wheel 打包自检
+# 1. 全量验收、文档相对链接、90 项测试与标准 Wheel 打包自检
 python scripts/verify_acceptance.py
 
 # 2. 全量 9 组展示案例复现（产出写入 artifacts/）

@@ -1,6 +1,6 @@
 # 目标验收表（ACCEPTANCE）
 
-> 所属项目：**jlc-guard v1.0.0** — 面向嘉立创EDA专业版的离线质检、语义 Diff、可视化 PCB 看板与安全修复闭环 Agent ｜ 赛事话题：`#嘉立创EDA AI生态热身赛` ｜ 🎬 演示视频：[B 站 BV1yq21zqEzj](https://www.bilibili.com/video/BV1yq21zqEzj/)
+> 所属项目：**jlc-guard v1.0.1** — 面向嘉立创EDA专业版的离线质检、语义 Diff、可视化 PCB 看板与安全修复闭环 Agent ｜ 赛事话题：`#嘉立创EDA AI生态热身赛` ｜ 🎬 演示视频：[B 站 BV1yq21zqEzj](https://www.bilibili.com/video/BV1yq21zqEzj/)
 >
 > 一键自动复现全部验收项与打包检查：`python scripts/verify_acceptance.py`（Windows PowerShell 单独复制下表命令时，请先执行 `$env:PYTHONPATH = "src"`，或先运行 `pip install -e .` 后直接使用 `jlc-guard ...`）。
 

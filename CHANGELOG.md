@@ -6,6 +6,17 @@
 
 - 持续维护与社区反馈响应
 
+## [1.0.1] - 2026-12-30
+
+> 代码全面审查后的稳定性、安全与 CI 兼容性加固补丁（自动化测试扩充至 **90 / 90**，零警告通过）。
+
+- 修复 `agent.py` 离线基线总结读取走线/过孔键名错误（`id` → `primitive_id`），修正 `case2` 基线报告中走线/过孔变更 ID 展示为空的问题
+- 修复 `rules.py` 去耦电容容值解析正则（`CAP_VALUE_RE`），正确解析带耐压/材质/封装前缀的小电容（如 `50V 10pF`、`NP0 22pF`、`C0402 10pF`、`X7R 100nF`）及 RKM/3 位 EIA 电容码（`4u7`、`104`），避免小电容误充当去耦电容漏报 `JLC-SIPI-001`
+- 修复 `fix_planner.py` 在官方 `format validate` 门控失败回滚时的返回统计与报告渲染（回滚项标记为 `rolled_back`、补齐统计计数、附带校验摘要并修复嵌套反引号）；增强 `source` 补丁引擎对 `widthMil`/`drillMil`/`diameterMil` 别名字段及无 `DOCHEAD` `.epcb2` 的兼容
+- 加固 `parser.py` 归档解析与数值转换：新增 ZIP 流式解压体积/条目上限防护（防 Zip Bomb），统一捕获内部 `BadZipFile`/`zlib.error`/`EOFError` 为 `ProjectParseError`；`_to_float`/`_to_int` 拦截非有限浮点数与 `OverflowError`；新增真实 V2 `PAD` 形状/旋转角解析与多板 `pcb_group`（`Via`、`SilkscreenItem`）隔离及旋转焊盘丝印重叠包围盒
+- 安全加固：`snapshots.py` 增加快照 ID 与相对路径穿越校验及软链接跳过；`web_viewer.py` 增加 `Host`/`Origin` 同源校验（防 DNS Rebinding / CSRF）；`pcb_svg.py` 补充转义 `<!--`；`mcp_server.py` 统一捕获 `OSError`
+- 加固 CI / GitHub Action：`action.yml` 针对外部 Fork PR 的只读 `GITHUB_TOKEN` 403 降级为警告、为 Python 3.10 自动补装 `tomli`、对 `base-ref` 浅克隆自动补拉或输出明确提示；`jlc-guard-pr-review.yml` 改为通过 `env: BASE_REF` 传递分支名消除脚本注入面
+
 ## [1.0.0] - 2026-12-30
 
 > 完成 `#嘉立创EDA AI生态热身赛` 全部里程碑交付、全链路排雷实测、演示视频发布与 `v1.0.0` 正式版本冻结。

@@ -1,6 +1,6 @@
 # jlc-guard · 面向嘉立创EDA专业版的离线硬件质检、语义 Diff、可视化看板与 AI 闭环 Agent
 
-`#嘉立创EDA AI生态热身赛` · **v1.0.0** · **Python 3.10–3.13** · **零强制第三方运行时依赖** · **MIT License** · **20 条规则 / 85 项自动化测试 / 6 家大模型实测**
+`#嘉立创EDA AI生态热身赛` · **v1.0.1** · **Python 3.10–3.13** · **零强制第三方运行时依赖** · **MIT License** · **20 条规则 / 90 项自动化测试 / 6 家大模型实测**
 
 > 🎬 **实机演示视频（B 站 1080p，含配音字幕）**：[点击观看完整 3 分 53 秒实机演示（BV1yq21zqEzj）](https://www.bilibili.com/video/BV1yq21zqEzj/)（短链：[b23.tv/8JQWPWD](https://b23.tv/8JQWPWD)）
 
@@ -138,10 +138,10 @@ jlc-guard viewer --output artifacts/jlc_guard_offline_viewer.html
 jlc-guard install-hook --repo . --strict
 jlc-guard pre-commit --staged --strict
 
-# 8. 安全修复闭环与 SHA-256 一键回滚（建议在工程副本运行）
+# 8. 安全修复闭环与 SHA-256 一键回滚（建议在真实立创 .eprj3 工程副本运行，例如 tests/fixtures/real/LED-Board）
 jlc-guard eda verify-apis
-jlc-guard fix-plan <你的.eprj3目录> --apply --auto-open --format md
-jlc-guard rollback <你的.eprj3目录>
+jlc-guard fix-plan <真实.eprj3工程副本目录> --apply --auto-open --format md
+jlc-guard rollback <真实.eprj3工程副本目录>
 ```
 
 ---
@@ -151,7 +151,10 @@ jlc-guard rollback <你的.eprj3目录>
 ### GitHub Action（在 PR 中自动评论语义 Diff 与新增问题）
 
 ```yaml
-- uses: z1749922757/jlc-guard@v1.0.0
+- uses: actions/checkout@v7
+  with:
+    fetch-depth: 0 # 允许 base-ref 从 Git 历史提取基线版本
+- uses: z1749922757/jlc-guard@v1.0.1
   with:
     project-path: boards/Power
     base-ref: origin/${{ github.base_ref }}
@@ -195,7 +198,7 @@ jlc-guard rollback <你的.eprj3目录>
   ```powershell
   powershell -ExecutionPolicy Bypass -File scripts/run_all_cases.ps1
   ```
-- **运行全部 85 项单元测试与集成测试**：
+- **运行全部 90 项单元测试与集成测试**：
   ```powershell
   $env:PYTHONPATH = "src"
   python -m unittest discover -s tests -v
