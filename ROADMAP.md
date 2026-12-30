@@ -119,7 +119,7 @@
 
 ---
 
-## v0.8 · 文档、视频、打包（2/04 – 2/09，文档与打包已就绪，待录屏）
+## v0.8 · 文档、视频、打包（2/04 – 2/09，已全部完成）
 
 ### 目标
 补齐全部参赛提交材料，确保工程复现体验流畅。
@@ -127,8 +127,8 @@
 ### 任务
 - [x] 定稿 `README.md`（Mermaid 架构图、3 维度差异对比表、4 个真实开源工程与 6 厂商模型实测结果、5 条局限性坦白说明）
 - [x] 定稿 `ACCEPTANCE.md` 目标验收表（AC-01 ~ AC-13 逐条附可复现命令，并新增一键自动化自检脚本 [scripts/verify_acceptance.py](scripts/verify_acceptance.py) 与全案例脚本 [scripts/run_all_cases.ps1](scripts/run_all_cases.ps1)）
-- [x] 完善 PyPI 打包元数据（`pyproject.toml` `0.8.0`、作者/URL/分类/Markdown README 声明）并通过离线标准 Wheel 构建与包体完整性检查（`jlc_guard-0.8.0-py3-none-any.whl`；上传 PyPI 可按需使用作者 Token 执行）
-- [ ] 录制演示视频（痛点 → 真实工程审查 → Agent 推理轨迹 → 在线修复闭环 → PR 机器人 → 可视化看板 → 异常处理；已完成全流程分镜、旁白与可复制命令脚本 [docs/demo-video-script.md](docs/demo-video-script.md)，待作者完成实机录屏与发布）
+- [x] 完善 PyPI 打包元数据（`pyproject.toml`、作者/URL/分类/Markdown README 声明）并通过标准 Wheel 构建、CI 四版本安装验证与 GitHub Release 资产发布
+- [x] 录制演示视频并发布至 B 站（痛点 → 真实工程审查 → Agent 推理轨迹 → 在线修复闭环 → PR 机器人 → 可视化看板 → 异常处理；脚本见 [docs/demo-video-script.md](docs/demo-video-script.md)，已发布：[BV1yq21zqEzj](https://www.bilibili.com/video/BV1yq21zqEzj/) / [b23.tv/8JQWPWD](https://b23.tv/8JQWPWD)）
 
 ### 验收标准
 所有文档与复现命令逐条验证通过，演示视频清晰呈现真实运行与异常处理。
@@ -138,15 +138,15 @@
 
 ---
 
-## v1.0 · 冻结并提交（2/10 – 2/11，2/12 留作缓冲）
+## v1.0 · 冻结并提交（2/10 – 2/11，2/12 留作缓冲，已提前冻结发布 `v1.0.0`）
 
 ### 目标
 版本冻结、发布 Release 并按赛规完成最终提交。
 
 ### 任务
-- [ ] 打 `v1.0.0` Git tag 并发布 GitHub Release
-- [ ] 对照赛规逐项终检（中文 README、目标验收表、>=3 可复现案例、演示视频、话题标签、连续提交记录）
-- [ ] 于 2027-02-11 完成官方平台提交，2027-02-12 留作应急缓冲
+- [x] 打 `v1.0.0` Git tag 并发布 GitHub Release（含 `jlc_guard-1.0.0-py3-none-any.whl` 资产包与 B 站演示视频链接）
+- [x] 对照赛规逐项终检（中文 README、目标验收表、>=3 可复现案例、B 站 1080p 演示视频、话题标签、连续提交记录、Python 3.10–3.13 四版本 CI 全绿；详见 [docs/submission-checklist.md](docs/submission-checklist.md)）
+- [ ] 于 2027-02-11 前完成官方赛事平台最终填报提交（2027-02-12 留作应急缓冲）
 
 ### 验收标准
 全部赛规红线项 100% 达标，CI 全绿，公开仓库状态整洁无遗留临时文件。

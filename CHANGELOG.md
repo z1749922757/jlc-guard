@@ -4,7 +4,17 @@
 
 ## [Unreleased]
 
-- 准备进入 v1.0 演示视频录屏发布、赛规终检与最终版本冻结
+- 持续维护与社区反馈响应
+
+## [1.0.0] - 2026-12-30
+
+> 完成 `#嘉立创EDA AI生态热身赛` 全部里程碑交付、全链路排雷实测、演示视频发布与 `v1.0.0` 正式版本冻结。
+
+- 发布完整 1080p 实机演示视频至 B 站：[BV1yq21zqEzj](https://www.bilibili.com/video/BV1yq21zqEzj/)（短链：[b23.tv/8JQWPWD](https://b23.tv/8JQWPWD)），覆盖 7 幕全链路真机运行与损坏归档异常处理，并同步写入 [README.md](README.md)、[ACCEPTANCE.md](ACCEPTANCE.md)、[ROADMAP.md](ROADMAP.md) 与 [docs/submission-checklist.md](docs/submission-checklist.md)
+- 升级 [.github/workflows/jlc-guard-ci.yml](.github/workflows/jlc-guard-ci.yml) 为 **Python 3.10 / 3.11 / 3.12 / 3.13** 四版本全矩阵 CI，并通过真实合并的 [PR #28](https://github.com/z1749922757/jlc-guard/pull/28) 线上验证 `jlc-guard PR Review` 机器人自动评论（`75 → 100 / 100`、语义级 Diff）与 5/5 绿色检查
+- 修复全链路浏览器实测发现的 3 处前端 UI 细节（commit `43f9e1f`）：[src/jlc_guard/report_html.py](src/jlc_guard/report_html.py) 动态切换 Audit/Diff SVG 图例补齐「删除（红）」与「未变更」、防表格规则列折行；[src/jlc_guard/web_viewer.py](src/jlc_guard/web_viewer.py) 新增 `/api/health` 实时在线状态徽标与请求防重入锁
+- 通过 6 大维度全量发版前排雷测试：`pytest -W error` 85/85 零警告、10 工程全命令矩阵、中文与空格路径闭环修复与回滚、17 项恶意输入零 Traceback、11 个 MCP 工具实机 stdio 调用、独立全新 `venv` 安装 `.whl` 脱离仓库运行及真实 `git commit` 钩子拦截验证
+- 正式升级版本至 `1.0.0`（`Production/Stable`），同步发布 `v1.0.0` Git Tag 与 GitHub Release（附带 `jlc_guard-1.0.0-py3-none-any.whl` 标准安装包）
 
 ## [0.8.0] - 2026-12-29
 

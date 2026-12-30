@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "jlc-guard"
-version = "0.8.0"
+version = "1.0.0"
 description = "面向嘉立创EDA专业版的离线硬件质检、语义 Diff、可视化 PCB 看板与安全修复闭环 Agent"
 readme = { file = "README.md", content-type = "text/markdown" }
 requires-python = ">=3.10"
@@ -12,7 +12,7 @@ license = { text = "MIT" }
 authors = [{ name = "z1749922757" }]
 keywords = ["easyeda", "jlceda", "eda", "pcb", "dfm", "erc", "sarif", "ai-agent", "mcp"]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Environment :: Console",
     "Intended Audience :: Developers",
     "Intended Audience :: Manufacturing",
